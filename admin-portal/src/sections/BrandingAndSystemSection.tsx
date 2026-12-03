@@ -28,6 +28,8 @@ import {
   exportClientSnapshotJson,
   hardDeleteEntity,
   normalizeStatusFlags,
+  PlatformConfigSaveError,
+  preflightPlatformConfigSave,
   restoreEntity,
   saveAndroidRelease,
   savePlatformConfig,
@@ -62,6 +64,7 @@ import {
   extractBrandingPlatformUpdates,
   extractGeneralToggleUpdates,
   formatPlatformSettingsSaveError,
+  type PlatformConfigSavePreflightResult,
 } from '../utils/platformConfig';
 
 export function BrandingSection({
@@ -695,6 +698,9 @@ export function PlatformSettingsSection({
   const [r2HealthMsg, setR2HealthMsg] = useState<string | null>(null);
   const [r2HealthError, setR2HealthError] = useState(false);
   const [liveQuota, setLiveQuota] = useState(() => peekCachedR2QuotaStatus(store.platformConfig));
+  const [checkingPreflight, setCheckingPreflight] = useState(false);
+  const [saveDiagnostics, setSaveDiagnostics] = useState<PlatformConfigSavePreflightResult | null>(null);
+  const [saveRuntimeError, setSaveRuntimeError] = useState<string | null>(null);
 
   useEffect(() => {
     setCfg(store.platformConfig);
@@ -717,27 +723,9 @@ export function PlatformSettingsSection({
     r2Quota: liveQuota,
   });
 
-  async function saveToggles() {
-    if (!isSuperAdmin) {
-      setSavingToggles(true);
-      try {
-        await savePlatformConfig(extractGeneralToggleUpdates(cfg), staff, { scope: 'general' });
-        onToast('تم حفظ الإعدادات العامة بنجاح (تعديل إعدادات التخزين مقتصر على المدير العام SUPER_ADMIN).');
-      } catch (err) {
-        onToast(formatPlatformSettingsSaveError(err, staff), true);
-      } finally {
-        setSavingToggles(false);
-      }
-      return;
-    }
-
+  function buildCandidateFullConfig(): Partial<PlatformConfig> {
     const rawWorkerInput = cfg.r2WorkerBaseUrl || '';
     const urlCheck = validateR2WorkerBaseUrlInput(rawWorkerInput);
-    if (rawWorkerInput.trim() && !urlCheck.valid) {
-      onToast(urlCheck.errorMessage || 'رابط Storage Worker غير صالح.', true);
-      return;
-    }
-
     const nextR2 = Math.max(1, Math.round(Number(cfg.r2StorageLimitGb ?? 10)));
     const nextB2 = Math.max(0, Math.round(Number(cfg.b2StorageLimitGb ?? 10)));
     const safeB2Enabled = b2LiveVerified && (liveQuota?.b2?.enabled === true || cfg.b2Enabled === true);
@@ -747,27 +735,84 @@ export function PlatformSettingsSection({
       b2StorageLimitGb: nextB2,
       b2Enabled: safeB2Enabled,
     });
+    return {
+      ...DEFAULT_PLATFORM_CONFIG,
+      ...store.platformConfig,
+      ...cfg,
+      r2WorkerBaseUrl: urlCheck.valid ? urlCheck.normalizedUrl : '',
+      maxVideoSizeMb: limits.maxVideoSizeMb,
+      maxPdfSizeMb: limits.maxPdfSizeMb,
+      maxImageSizeMb: limits.maxImageSizeMb,
+      r2StorageLimitGb: limits.r2StorageLimitGb,
+      b2StorageLimitGb: limits.b2StorageLimitGb,
+      b2Enabled: safeB2Enabled,
+      primaryStorageProvider: safeB2Enabled ? 'b2' : 'r2',
+      totalStorageLimitGb: limits.totalStorageLimitGb,
+    };
+  }
+
+  async function handleRunPreflightCheck() {
+    setCheckingPreflight(true);
+    setSaveRuntimeError(null);
+    try {
+      const targetConfig = isSuperAdmin ? buildCandidateFullConfig() : extractGeneralToggleUpdates(cfg);
+      const res = await preflightPlatformConfigSave(targetConfig, staff, {
+        scope: isSuperAdmin ? 'full' : 'general',
+        forceRefreshToken: true,
+      });
+      setSaveDiagnostics(res);
+      if (!res.ok) {
+        onToast(res.userMessage, true);
+      } else {
+        onToast(res.userMessage);
+      }
+    } catch (err) {
+      const msg = formatPlatformSettingsSaveError(err, staff);
+      setSaveRuntimeError(msg);
+      onToast(msg, true);
+    } finally {
+      setCheckingPreflight(false);
+    }
+  }
+
+  async function saveToggles() {
+    setSaveRuntimeError(null);
+    if (!isSuperAdmin) {
+      setSavingToggles(true);
+      try {
+        const preflight = await savePlatformConfig(extractGeneralToggleUpdates(cfg), staff, { scope: 'general' });
+        setSaveDiagnostics(preflight);
+        onToast('تم حفظ الإعدادات العامة بنجاح (تعديل إعدادات التخزين مقتصر على المدير العام SUPER_ADMIN).');
+      } catch (err) {
+        if (err instanceof PlatformConfigSaveError && err.preflight) {
+          setSaveDiagnostics(err.preflight);
+        }
+        const msg = formatPlatformSettingsSaveError(err, staff);
+        setSaveRuntimeError(msg);
+        onToast(msg, true);
+      } finally {
+        setSavingToggles(false);
+      }
+      return;
+    }
+
+    const rawWorkerInput = cfg.r2WorkerBaseUrl || '';
+    const urlCheck = validateR2WorkerBaseUrlInput(rawWorkerInput);
+    if (rawWorkerInput.trim() && !urlCheck.valid) {
+      const errMsg = urlCheck.errorMessage || 'رابط Storage Worker غير صالح.';
+      setSaveRuntimeError(errMsg);
+      onToast(errMsg, true);
+      return;
+    }
+
+    const fullPayloadConfig = buildCandidateFullConfig();
+    const safeB2Enabled = Boolean(fullPayloadConfig.b2Enabled);
+    const limits = resolveR2StorageLimits(fullPayloadConfig);
 
     setSavingToggles(true);
     try {
-      await savePlatformConfig(
-        {
-          ...DEFAULT_PLATFORM_CONFIG,
-          ...store.platformConfig,
-          ...cfg,
-          r2WorkerBaseUrl: urlCheck.valid ? urlCheck.normalizedUrl : '',
-          maxVideoSizeMb: limits.maxVideoSizeMb,
-          maxPdfSizeMb: limits.maxPdfSizeMb,
-          maxImageSizeMb: limits.maxImageSizeMb,
-          r2StorageLimitGb: limits.r2StorageLimitGb,
-          b2StorageLimitGb: limits.b2StorageLimitGb,
-          b2Enabled: safeB2Enabled,
-          primaryStorageProvider: safeB2Enabled ? 'b2' : 'r2',
-          totalStorageLimitGb: limits.totalStorageLimitGb,
-        },
-        staff,
-        { scope: 'full' }
-      );
+      const preflight = await savePlatformConfig(fullPayloadConfig, staff, { scope: 'full' });
+      setSaveDiagnostics(preflight);
       clearCachedR2QuotaStatus();
       onToast(
         safeB2Enabled
@@ -775,7 +820,12 @@ export function PlatformSettingsSection({
           : `تم حفظ الإعدادات: السعة الفعالة حالياً ${limits.r2StorageLimitGb} GB (R2) • بانتظار أسرار Backblaze B2`
       );
     } catch (err) {
-      onToast(formatPlatformSettingsSaveError(err, staff), true);
+      if (err instanceof PlatformConfigSaveError && err.preflight) {
+        setSaveDiagnostics(err.preflight);
+      }
+      const msg = formatPlatformSettingsSaveError(err, staff);
+      setSaveRuntimeError(msg);
+      onToast(msg, true);
     } finally {
       setSavingToggles(false);
     }
@@ -1103,19 +1153,86 @@ export function PlatformSettingsSection({
           )}
         </div>
 
-        <button
-          type="button"
-          disabled={savingToggles}
-          onClick={() => void saveToggles()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#142A43] px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50"
-        >
-          <Check className="h-4 w-4" />
-          {savingToggles
-            ? 'جاري الحفظ...'
-            : isSuperAdmin
-              ? 'حفظ الإعدادات العامة وحدود التخزين'
-              : 'حفظ الإعدادات العامة فقط'}
-        </button>
+        {(saveDiagnostics || saveRuntimeError) && (
+          <div
+            data-testid="platform-save-diagnostics"
+            className={`space-y-2 rounded-2xl border p-3.5 text-xs ${
+              saveRuntimeError || (saveDiagnostics && !saveDiagnostics.ok)
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : saveDiagnostics?.warnings.length
+                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold">تشخيص ما قبل الحفظ لـ platformConfig/main</span>
+              {saveDiagnostics && (
+                <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-bold">
+                  {saveDiagnostics.reasonCode} • {saveDiagnostics.resolvedRole || 'STUDENT'}
+                </span>
+              )}
+            </div>
+            {saveRuntimeError && <p className="font-bold leading-relaxed">{saveRuntimeError}</p>}
+            {saveDiagnostics && (
+              <div className="space-y-1 text-[11px]">
+                <p>
+                  <span className="font-semibold">قاعدة البيانات المستهدفة: </span>
+                  <span dir="ltr" className="font-mono">{saveDiagnostics.databaseId}</span>
+                </p>
+                {saveDiagnostics.appCheck && (
+                  <p>
+                    <span className="font-semibold">حالة App Check: </span>
+                    {saveDiagnostics.appCheck.siteKeyConfigured
+                      ? saveDiagnostics.appCheck.tokenReady
+                        ? 'مفعّل وأصدر رمز تحقق صالحاً'
+                        : `تعذر إصدار رمز التحقق (${saveDiagnostics.appCheck.tokenError || saveDiagnostics.appCheck.initError || 'غير جاهز'})`
+                      : 'غير مضبوط في حزمة البناء (VITE_RECAPTCHA_SITE_KEY فارغ)'}
+                  </p>
+                )}
+                {saveDiagnostics.findings.length > 0 && (
+                  <ul className="list-disc space-y-0.5 pr-4">
+                    {saveDiagnostics.findings.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+                {saveDiagnostics.warnings.length > 0 && (
+                  <ul className="list-disc space-y-0.5 pr-4 font-semibold">
+                    {saveDiagnostics.warnings.map((w, i) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={savingToggles}
+            onClick={() => void saveToggles()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#142A43] px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50"
+          >
+            <Check className="h-4 w-4" />
+            {savingToggles
+              ? 'جاري الحفظ...'
+              : isSuperAdmin
+                ? 'حفظ الإعدادات العامة وحدود التخزين'
+                : 'حفظ الإعدادات العامة فقط'}
+          </button>
+
+          <button
+            type="button"
+            disabled={checkingPreflight || savingToggles}
+            onClick={() => void handleRunPreflightCheck()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Info className="h-4 w-4" />
+            {checkingPreflight ? 'جاري فحص الصلاحيات...' : 'فحص جاهزية الحفظ والصلاحيات'}
+          </button>
+        </div>
       </div>
 
       {/* Over-the-Top In-App Android Release Publisher */}

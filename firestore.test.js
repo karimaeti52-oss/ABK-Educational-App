@@ -1412,5 +1412,96 @@ test("platformConfig/main storage settings allow only active SUPER_ADMIN, suppor
       updatedAt: new Date(Date.now() - 300),
     })
   );
-});
 
+  // 7. Non-HTTPS r2WorkerBaseUrl and invalid primaryStorageProvider are rejected, while empty "" resets cleanly
+  await assertFails(
+    superClaimDb.collection("platformConfig").doc("main").update({
+      r2WorkerBaseUrl: "http://insecure.workers.dev",
+      updatedBy: ADMIN_UID,
+      updatedAt: new Date(Date.now() - 250),
+    })
+  );
+  await assertFails(
+    superClaimDb.collection("platformConfig").doc("main").update({
+      primaryStorageProvider: "s3",
+      updatedBy: ADMIN_UID,
+      updatedAt: new Date(Date.now() - 240),
+    })
+  );
+  await assertSucceeds(
+    superClaimDb.collection("platformConfig").doc("main").update({
+      r2WorkerBaseUrl: "",
+      updatedBy: ADMIN_UID,
+      updatedAt: new Date(Date.now() - 230),
+    })
+  );
+
+  // 8. Claim-vs-/admins/{uid} doc precedence & strict field validation
+  const downgradedUid = "downgraded_by_doc";
+  const downgradedDb = staffContext(downgradedUid, "SUPER_ADMIN", "downgraded@abk.edu").firestore();
+  const missingUidDocUser = "missing_uid_field_user";
+  const missingUidDb = staffContext(missingUidDocUser, "SUPER_ADMIN", "missinguid@abk.edu").firestore();
+  const stringActiveUser = "string_active_user";
+  const stringActiveDb = staffContext(stringActiveUser, "SUPER_ADMIN", "stringactive@abk.edu").firestore();
+
+  await assertSucceeds(
+    testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.collection("admins").doc(downgradedUid).set({
+        uid: downgradedUid,
+        email: "downgraded@abk.edu",
+        role: "ADMIN",
+        active: true,
+        grantedBy: ADMIN_UID,
+        createdAt: now,
+      });
+      await db.collection("admins").doc(missingUidDocUser).set({
+        email: "missinguid@abk.edu",
+        role: "SUPER_ADMIN",
+        active: true,
+        grantedBy: ADMIN_UID,
+        createdAt: now,
+      });
+      await db.collection("admins").doc(stringActiveUser).set({
+        uid: stringActiveUser,
+        email: "stringactive@abk.edu",
+        role: "SUPER_ADMIN",
+        active: "true",
+        grantedBy: ADMIN_UID,
+        createdAt: now,
+      });
+    })
+  );
+
+  // SUPER_ADMIN claim downgraded by active ADMIN doc CANNOT write storage fields, CAN write branding
+  await assertFails(
+    downgradedDb.collection("platformConfig").doc("main").update({
+      r2WorkerBaseUrl: "https://hijacked.workers.dev",
+      updatedBy: downgradedUid,
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+  await assertSucceeds(
+    downgradedDb.collection("platformConfig").doc("main").update({
+      platformName: "مداد - تحديث المشرف",
+      updatedBy: downgradedUid,
+      updatedAt: new Date(Date.now() - 190),
+    })
+  );
+
+  // Existing /admins/{uid} missing uid or with string active='true' treats user as STUDENT even with SUPER_ADMIN claim
+  await assertFails(
+    missingUidDb.collection("platformConfig").doc("main").update({
+      platformName: "مرفوض لنقص uid",
+      updatedBy: missingUidDocUser,
+      updatedAt: new Date(Date.now() - 180),
+    })
+  );
+  await assertFails(
+    stringActiveDb.collection("platformConfig").doc("main").update({
+      platformName: "مرفوض لأن active نص",
+      updatedBy: stringActiveUser,
+      updatedAt: new Date(Date.now() - 170),
+    })
+  );
+});

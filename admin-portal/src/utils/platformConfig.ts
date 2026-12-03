@@ -1,4 +1,13 @@
-import type { BottomNavConfigItem, PlatformConfig, StaffSession, StorageProviderId } from '../types.ts';
+import type { BottomNavConfigItem, PlatformConfig, StaffRole, StaffSession, StorageProviderId } from '../types.ts';
+import {
+  runClientAdminDiagnostic,
+  type ClientAdminAccessDiagnosis,
+  type IdTokenResultLike,
+  type OwnAdminDocSnapshotLike,
+} from './staffRole.ts';
+
+export const MIDAD_NAMED_FIRESTORE_DB_ID = 'ai-studio-android-abk-452af8d1-cf14-40e7-aead-48a40e7f239d';
+export const PLATFORM_CONFIG_DOC_PATH = 'platformConfig/main';
 
 export const PLATFORM_CONFIG_REQUIRED_BASE_KEYS = [
   'platformName',
@@ -300,29 +309,456 @@ export function payloadIncludesStorageSettings(payload: Record<string, unknown>)
   return PLATFORM_CONFIG_STORAGE_KEYS.some((key) => key in payload);
 }
 
+export interface PlatformConfigRuleValidationResult {
+  valid: boolean;
+  errors: string[];
+  includesStorageSettings: boolean;
+}
+
+function checkOptionalStringRule(
+  payload: Record<string, unknown>,
+  key: string,
+  maxLen: number,
+  errors: string[]
+): void {
+  if (!(key in payload) || payload[key] === null || payload[key] === undefined) return;
+  const val = payload[key];
+  if (typeof val !== 'string' || val.length > maxLen) {
+    errors.push(`الحقل ${key} يجب أن يكون نصاً لا يتجاوز ${maxLen} حرفاً.`);
+  }
+}
+
+function checkOptionalIntRange(
+  payload: Record<string, unknown>,
+  key: string,
+  min: number,
+  max: number,
+  errors: string[]
+): void {
+  if (!(key in payload) || payload[key] === undefined) return;
+  const val = payload[key];
+  if (typeof val !== 'number' || !Number.isInteger(val) || val < min || val > max) {
+    errors.push(`الحقل ${key} يجب أن يكون عدداً صحيحاً بين ${min} و ${max}.`);
+  }
+}
+
+export function validatePlatformConfigAgainstRules(
+  payload: Record<string, unknown>,
+  scope: PlatformConfigWriteScope = 'full'
+): PlatformConfigRuleValidationResult {
+  const errors: string[] = [];
+  const includesStorage = payloadIncludesStorageSettings(payload);
+
+  try {
+    assertNoStorageSecretsInConfig(payload);
+  } catch (err) {
+    errors.push(err instanceof Error ? err.message : 'حقول سرية غير مسموح بتخزينها في Firestore.');
+  }
+
+  for (const key of Object.keys(payload)) {
+    if (!PLATFORM_CONFIG_ALLOWED_KEYS.has(key)) {
+      errors.push(`الحقل (${key}) غير مدرج ضمن قائمة الحقول المسموحة في قواعد Firestore لـ platformConfig/main.`);
+    }
+  }
+
+  if (scope !== 'full' && includesStorage) {
+    errors.push('لا يُسمح بتضمين حقول التخزين ضمن نطاق التحديث العام أو الهوية فقط.');
+  }
+
+  if (typeof payload.platformName !== 'string' || payload.platformName.length < 1 || payload.platformName.length > 60) {
+    errors.push('الحقل platformName مطلوب ويجب أن يكون نصاً بين 1 و 60 حرفاً.');
+  }
+  if (typeof payload.homeHeadline !== 'string' || payload.homeHeadline.length < 1 || payload.homeHeadline.length > 100) {
+    errors.push('الحقل homeHeadline مطلوب ويجب أن يكون نصاً بين 1 و 100 حرف.');
+  }
+  if (typeof payload.primaryColorHex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(payload.primaryColorHex)) {
+    errors.push('الحقل primaryColorHex يجب أن يكون لون Hex صالحاً بصيغة #RRGGBB.');
+  }
+  if (typeof payload.secondaryColorHex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(payload.secondaryColorHex)) {
+    errors.push('الحقل secondaryColorHex يجب أن يكون لون Hex صالحاً بصيغة #RRGGBB.');
+  }
+  if (typeof payload.updatedBy !== 'string' || payload.updatedBy.length < 1 || payload.updatedBy.length > 128) {
+    errors.push('الحقل updatedBy مطلوب ويجب أن يطابق معرف المشرف (1-128 حرفاً).');
+  }
+  if (!('updatedAt' in payload) || payload.updatedAt === undefined || payload.updatedAt === null) {
+    errors.push('الحقل updatedAt (serverTimestamp) مطلوب في قواعد Firestore.');
+  }
+
+  checkOptionalStringRule(payload, 'platformTagline', 100, errors);
+  checkOptionalStringRule(payload, 'welcomeTitle', 140, errors);
+  checkOptionalStringRule(payload, 'welcomeSubtitle', 300, errors);
+  checkOptionalStringRule(payload, 'logoUrl', 1000, errors);
+  checkOptionalStringRule(payload, 'heroBannerUrl', 1000, errors);
+
+  if (
+    'accentColorHex' in payload &&
+    payload.accentColorHex !== null &&
+    payload.accentColorHex !== '' &&
+    (typeof payload.accentColorHex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(payload.accentColorHex))
+  ) {
+    errors.push('الحقل accentColorHex يجب أن يكون فارغاً أو لون Hex بصيغة #RRGGBB.');
+  }
+
+  if ('bottomNavItems' in payload && payload.bottomNavItems !== undefined) {
+    if (!Array.isArray(payload.bottomNavItems) || payload.bottomNavItems.length > 8) {
+      errors.push('الحقل bottomNavItems يجب أن يكون مصفوفة لا تتجاوز 8 عناصر.');
+    }
+  }
+
+  for (const boolKey of ['allowOfflinePdf', 'showAnnouncements', 'showContinueWatching', 'maintenanceMode', 'b2Enabled']) {
+    if (boolKey in payload && payload[boolKey] !== undefined && typeof payload[boolKey] !== 'boolean') {
+      errors.push(`الحقل ${boolKey} يجب أن يكون منطقياً (boolean).`);
+    }
+  }
+
+  if ('r2WorkerBaseUrl' in payload && payload.r2WorkerBaseUrl !== null && payload.r2WorkerBaseUrl !== undefined) {
+    if (
+      typeof payload.r2WorkerBaseUrl !== 'string' ||
+      payload.r2WorkerBaseUrl.length > 1000 ||
+      (payload.r2WorkerBaseUrl !== '' && !/^https:\/\/.+/.test(payload.r2WorkerBaseUrl))
+    ) {
+      errors.push('الحقل r2WorkerBaseUrl يجب أن يكون فارغاً أو رابط HTTPS يبدأ بـ https:// (حتى 1000 حرف).');
+    }
+  }
+
+  checkOptionalIntRange(payload, 'maxVideoSizeMb', 1, 2048, errors);
+  checkOptionalIntRange(payload, 'maxPdfSizeMb', 1, 1024, errors);
+  checkOptionalIntRange(payload, 'maxImageSizeMb', 1, 256, errors);
+  checkOptionalIntRange(payload, 'r2StorageLimitGb', 1, 500, errors);
+  checkOptionalIntRange(payload, 'b2StorageLimitGb', 0, 500, errors);
+  checkOptionalIntRange(payload, 'totalStorageLimitGb', 1, 1000, errors);
+
+  if (
+    'primaryStorageProvider' in payload &&
+    payload.primaryStorageProvider !== null &&
+    payload.primaryStorageProvider !== undefined &&
+    payload.primaryStorageProvider !== 'r2' &&
+    payload.primaryStorageProvider !== 'b2'
+  ) {
+    errors.push("الحقل primaryStorageProvider يجب أن يكون 'r2' أو 'b2'.");
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    includesStorageSettings: includesStorage,
+  };
+}
+
+export interface AppCheckProbeSnapshot {
+  siteKeyConfigured: boolean;
+  sdkInitialized: boolean;
+  initError: string | null;
+  tokenReady: boolean | null;
+  tokenError: string | null;
+}
+
+export type PlatformConfigPreflightReasonCode =
+  | 'READY'
+  | 'SCHEMA_VALIDATION_FAILED'
+  | 'WRONG_DATABASE_ID'
+  | 'NOT_SIGNED_IN'
+  | 'ACCESS_DENIED'
+  | 'NOT_SUPER_ADMIN'
+  | 'FORMATTING_ARTIFACTS'
+  | 'APP_CHECK_TOKEN_FAILED';
+
+export interface PlatformConfigSavePreflightResult {
+  ok: boolean;
+  reasonCode: PlatformConfigPreflightReasonCode;
+  userMessage: string;
+  databaseId: string;
+  documentPath: string;
+  includesStorageSettings: boolean;
+  resolvedRole: StaffRole | null;
+  requiredRole: 'SUPER_ADMIN' | 'ADMIN';
+  diagnosis: ClientAdminAccessDiagnosis | null;
+  schemaValidation: PlatformConfigRuleValidationResult;
+  appCheck: AppCheckProbeSnapshot | null;
+  findings: string[];
+  warnings: string[];
+}
+
+export async function runPlatformConfigSavePreflight({
+  uid,
+  databaseId = MIDAD_NAMED_FIRESTORE_DB_ID,
+  payload,
+  scope = 'full',
+  staff,
+  readIdTokenResult,
+  readOwnAdminDoc,
+  probeAppCheck,
+}: {
+  uid: string | null | undefined;
+  databaseId?: string;
+  payload: Record<string, unknown>;
+  scope?: PlatformConfigWriteScope;
+  staff?: Pick<StaffSession, 'role' | 'warnings'> | null;
+  readIdTokenResult?: () => Promise<IdTokenResultLike>;
+  readOwnAdminDoc?: (targetUid: string) => Promise<OwnAdminDocSnapshotLike>;
+  probeAppCheck?: () => Promise<AppCheckProbeSnapshot>;
+}): Promise<PlatformConfigSavePreflightResult> {
+  const schemaValidation = validatePlatformConfigAgainstRules(payload, scope);
+  const includesStorageSettings = schemaValidation.includesStorageSettings;
+  const requiredRole: 'SUPER_ADMIN' | 'ADMIN' = includesStorageSettings ? 'SUPER_ADMIN' : 'ADMIN';
+  const findings: string[] = [];
+  const warnings: string[] = [];
+
+  if (databaseId !== MIDAD_NAMED_FIRESTORE_DB_ID) {
+    const msg = `عدم تطابق قاعدة بيانات Firestore: الاتصال الحالي (${databaseId || 'غير محدد'}) لا يطابق قاعدة البيانات المسماة المعتمدة (${MIDAD_NAMED_FIRESTORE_DB_ID}).`;
+    return {
+      ok: false,
+      reasonCode: 'WRONG_DATABASE_ID',
+      userMessage: msg,
+      databaseId,
+      documentPath: PLATFORM_CONFIG_DOC_PATH,
+      includesStorageSettings,
+      resolvedRole: staff?.role ?? null,
+      requiredRole,
+      diagnosis: null,
+      schemaValidation,
+      appCheck: null,
+      findings: [msg],
+      warnings: [],
+    };
+  }
+
+  if (!schemaValidation.valid) {
+    return {
+      ok: false,
+      reasonCode: 'SCHEMA_VALIDATION_FAILED',
+      userMessage: `رفض الفحص المسبق للبيانات قبل الإرسال إلى Firestore: ${schemaValidation.errors[0]}`,
+      databaseId,
+      documentPath: PLATFORM_CONFIG_DOC_PATH,
+      includesStorageSettings,
+      resolvedRole: staff?.role ?? null,
+      requiredRole,
+      diagnosis: null,
+      schemaValidation,
+      appCheck: null,
+      findings: [...schemaValidation.errors],
+      warnings: [],
+    };
+  }
+
+  let appCheck: AppCheckProbeSnapshot | null = null;
+  if (probeAppCheck) {
+    try {
+      appCheck = await probeAppCheck();
+    } catch (err) {
+      appCheck = {
+        siteKeyConfigured: true,
+        sdkInitialized: false,
+        initError: err instanceof Error ? err.message : 'فشل فحص App Check',
+        tokenReady: false,
+        tokenError: err instanceof Error ? err.message : 'فشل فحص App Check',
+      };
+    }
+
+    if (appCheck.siteKeyConfigured && !appCheck.tokenReady) {
+      findings.push(
+        `App Check مفعّل بمفتاح reCAPTCHA v3 في هذه الحزمة، لكن تعذر إصدار توكن App Check صالح (${appCheck.tokenError || appCheck.initError || 'غير جاهز'}). تأكد من إضافة نطاق الاستضافة (مثل *.pages.dev) في reCAPTCHA v3.`
+      );
+      return {
+        ok: false,
+        reasonCode: 'APP_CHECK_TOKEN_FAILED',
+        userMessage:
+          'تعذر إصدار رمز Firebase App Check الصالح من reCAPTCHA v3 لهذه الاستضافة؛ سترفض Firestore الطلب إذا كان فرض App Check مفعّلاً. تحقق من تسجيل نطاق Cloudflare Pages في إعدادات reCAPTCHA v3.',
+        databaseId,
+        documentPath: PLATFORM_CONFIG_DOC_PATH,
+        includesStorageSettings,
+        resolvedRole: staff?.role ?? null,
+        requiredRole,
+        diagnosis: null,
+        schemaValidation,
+        appCheck,
+        findings,
+        warnings,
+      };
+    }
+
+    if (!appCheck.siteKeyConfigured) {
+      warnings.push(
+        'App Check غير مفعّل في حزمة المتصفح الحالية (VITE_RECAPTCHA_SITE_KEY غير مضبوط أثناء البناء). إذا كان App Check Enforcement مفعّلاً على Firestore في Firebase Console فسيرفض الخادم الكتابة برمز permission-denied/unauthenticated.'
+      );
+    } else if (appCheck.tokenReady) {
+      findings.push('Firebase App Check جاهز وأصدر رمز تحقق صالحاً دون كشفه.');
+    }
+  }
+
+  if (!uid) {
+    const msg = 'لا توجد جلسة Firebase Auth نشطة حالياً؛ سجل الدخول أولاً ثم أعد المحاولة.';
+    return {
+      ok: false,
+      reasonCode: 'NOT_SIGNED_IN',
+      userMessage: msg,
+      databaseId,
+      documentPath: PLATFORM_CONFIG_DOC_PATH,
+      includesStorageSettings,
+      resolvedRole: null,
+      requiredRole,
+      diagnosis: null,
+      schemaValidation,
+      appCheck,
+      findings: [msg, ...findings],
+      warnings,
+    };
+  }
+
+  let diagnosis: ClientAdminAccessDiagnosis | null = null;
+  let resolvedRole: StaffRole | null = staff?.role ?? null;
+
+  if (readIdTokenResult && readOwnAdminDoc) {
+    const diagRes = await runClientAdminDiagnostic({
+      uid,
+      readIdTokenResult,
+      readOwnAdminDoc,
+    });
+    diagnosis = diagRes.diagnosis;
+    resolvedRole = diagnosis.resolvedRole;
+    findings.push(...diagnosis.findings);
+    warnings.push(...diagnosis.warnings);
+
+    if (!diagnosis.allowed || !diagnosis.resolvedRole) {
+      return {
+        ok: false,
+        reasonCode: 'ACCESS_DENIED',
+        userMessage: `تم إيقاف الحفظ قبل الإرسال: ${diagnosis.primaryMessage}`,
+        databaseId,
+        documentPath: PLATFORM_CONFIG_DOC_PATH,
+        includesStorageSettings,
+        resolvedRole: null,
+        requiredRole,
+        diagnosis,
+        schemaValidation,
+        appCheck,
+        findings,
+        warnings,
+      };
+    }
+
+    if (
+      diagnosis.adminDocCheck.exists &&
+      (diagnosis.adminDocCheck.hasRoleFormattingArtifacts || diagnosis.adminDocCheck.hasUidFormattingArtifacts)
+    ) {
+      const artifactMsg =
+        'تحذير حاسم قبل الحفظ: وثيقة admins/{uid} في Firestore تحتوي مسافات أو محارف غير مرئية في حقل role أو uid، وقد ترفضها قواعد Firestore حرفياً بـ permission-denied. نظّف الحقل في Firebase Console على القاعدة المسماة ثم أعد تسجيل الدخول.';
+      return {
+        ok: false,
+        reasonCode: 'FORMATTING_ARTIFACTS',
+        userMessage: artifactMsg,
+        databaseId,
+        documentPath: PLATFORM_CONFIG_DOC_PATH,
+        includesStorageSettings,
+        resolvedRole,
+        requiredRole,
+        diagnosis,
+        schemaValidation,
+        appCheck,
+        findings,
+        warnings: [...warnings, artifactMsg],
+      };
+    }
+  }
+
+  if (includesStorageSettings && resolvedRole !== 'SUPER_ADMIN') {
+    const detail = diagnosis?.conflictCheck.hasConflict
+      ? ` (${diagnosis.conflictCheck.summary})`
+      : '';
+    return {
+      ok: false,
+      reasonCode: 'NOT_SUPER_ADMIN',
+      userMessage: `تم منع الحفظ مسبقاً: تعديل إعدادات التخزين (Storage Worker URL / R2 / B2) يتطلب دور SUPER_ADMIN نشطاً في وثيقة admins/{uid}، بينما الدور الفعلي المعتمد في قواعد Firestore هو ${resolvedRole || 'STUDENT'}${detail}.`,
+      databaseId,
+      documentPath: PLATFORM_CONFIG_DOC_PATH,
+      includesStorageSettings,
+      resolvedRole,
+      requiredRole,
+      diagnosis,
+      schemaValidation,
+      appCheck,
+      findings,
+      warnings,
+    };
+  }
+
+  if (!includesStorageSettings && resolvedRole !== 'SUPER_ADMIN' && resolvedRole !== 'ADMIN') {
+    return {
+      ok: false,
+      reasonCode: 'ACCESS_DENIED',
+      userMessage: `تم منع الحفظ مسبقاً: حفظ إعدادات المنصة يتطلب دور ADMIN أو SUPER_ADMIN، والدور الفعلي هو ${resolvedRole || 'STUDENT'}.`,
+      databaseId,
+      documentPath: PLATFORM_CONFIG_DOC_PATH,
+      includesStorageSettings,
+      resolvedRole,
+      requiredRole,
+      diagnosis,
+      schemaValidation,
+      appCheck,
+      findings,
+      warnings,
+    };
+  }
+
+  return {
+    ok: true,
+    reasonCode: 'READY',
+    userMessage: includesStorageSettings
+      ? `جاهز للحفظ على ${PLATFORM_CONFIG_DOC_PATH} في القاعدة ${databaseId} بدور SUPER_ADMIN نشط.`
+      : `جاهز لحفظ الإعدادات غير التخزينية على ${PLATFORM_CONFIG_DOC_PATH} بدور ${resolvedRole}.`,
+    databaseId,
+    documentPath: PLATFORM_CONFIG_DOC_PATH,
+    includesStorageSettings,
+    resolvedRole,
+    requiredRole,
+    diagnosis,
+    schemaValidation,
+    appCheck,
+    findings,
+    warnings,
+  };
+}
+
 export function formatPlatformSettingsSaveError(
   err: unknown,
-  staff?: Pick<StaffSession, 'role' | 'warnings'> | null
+  staff?: Pick<StaffSession, 'role' | 'warnings'> | null,
+  context?: {
+    preflight?: PlatformConfigSavePreflightResult | null;
+    databaseId?: string;
+  }
 ): string {
+  const preflight = context?.preflight;
+  if (preflight && !preflight.ok) {
+    return preflight.userMessage;
+  }
+
   const code =
     typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code?: unknown }).code || '')
       : '';
   const msg = err instanceof Error ? err.message : String(err || '');
   const isPermissionDenied =
-    /permission-denied|permission_denied|Missing or insufficient permissions/i.test(`${code} ${msg}`);
+    /permission-denied|permission_denied|unauthenticated|Missing or insufficient permissions|appcheck/i.test(
+      `${code} ${msg}`
+    );
 
   if (!isPermissionDenied) {
     return msg || 'فشل حفظ إعدادات المنصة';
   }
+
+  const targetDb = context?.databaseId || preflight?.databaseId || MIDAD_NAMED_FIRESTORE_DB_ID;
 
   if (staff && staff.role !== 'SUPER_ADMIN') {
     return 'رفضت قواعد Firestore التعديل: تغيير إعدادات التخزين (Backblaze B2 / Cloudflare R2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.';
   }
 
   if (staff?.warnings && staff.warnings.length > 0) {
-    return 'رفضت قواعد Firestore حفظ الإعدادات (permission-denied) بسبب مشكلة تنسيق في وثيقة admins/{uid}. نظّف حقل role أو أعد التحقق من الصلاحية ثم أعد المحاولة.';
+    return 'رفضت قواعد Firestore حفظ الإعدادات (permission-denied) بسبب مشكلة تنسيق في وثيقة admins/{uid}. نظّف حقل role أو uid في Firebase Console ثم أعد المحاولة.';
   }
 
-  return 'رفضت قواعد Firestore حفظ إعدادات المنصة (permission-denied). تأكد من أن حسابك نشط بدور SUPER_ADMIN في وثيقة admins/{uid} (active=true) وأن توكن Firebase محدّث، ثم أعد المحاولة.';
+  if (preflight?.appCheck && !preflight.appCheck.siteKeyConfigured) {
+    return `رفضت Firestore الحفظ (${code || 'permission-denied'}) رغم اجتياز فحص الصلاحية المحلي للوثيقة على القاعدة ${targetDb}. قد يكون السبب: (1) فرض App Check مفعّل على Firestore في Firebase Console دون ضبط VITE_RECAPTCHA_SITE_KEY في Cloudflare Pages، أو (2) أن أحدث firestore.rules لم تُنشر بعد على القاعدة المسماة ${targetDb}.`;
+  }
+
+  return `رفضت قواعد Firestore حفظ إعدادات المنصة (${code || 'permission-denied'}) على المسار ${PLATFORM_CONFIG_DOC_PATH} في القاعدة ${targetDb}. تأكد من نشر firestore.rules على القاعدة المسماة، وأن وثيقة admins/{uid} نشطة (active=true boolean، uid مطابق، role=SUPER_ADMIN)، ثم حدّث التوكن وأعد المحاولة.`;
 }

@@ -33,12 +33,15 @@ service cloud.firestore {
     }
 
     function isAdminDocDisabled() {
-      return adminDocExists() && ('active' in adminDocData()) && adminDocData().active == false;
+      return adminDocExists() && ('active' in adminDocData()) && adminDocData().active is bool && adminDocData().active == false;
     }
 
     function isAdminDocActive() {
-      return (!('uid' in adminDocData()) || (adminDocData().uid is string && adminDocData().uid.trim() == request.auth.uid)) &&
+      return ('uid' in adminDocData()) &&
+             adminDocData().uid is string &&
+             adminDocData().uid.trim() == request.auth.uid &&
              ('active' in adminDocData()) &&
+             adminDocData().active is bool &&
              adminDocData().active == true &&
              ('role' in adminDocData()) &&
              adminDocData().role is string &&
@@ -56,7 +59,7 @@ service cloud.firestore {
       return !isSignedIn()
         ? 'STUDENT'
         : (
-            exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            adminDocExists()
               ? (isAdminDocActive() ? adminDocData().role.trim() : 'STUDENT')
               : (hasValidStaffClaim() ? request.auth.token.abkRole.trim() : 'STUDENT')
           );
@@ -351,14 +354,14 @@ service cloud.firestore {
              isOptionalBool(data, 'showAnnouncements') &&
              isOptionalBool(data, 'showContinueWatching') &&
              isOptionalBool(data, 'maintenanceMode') &&
-             isOptionalString(data, 'r2WorkerBaseUrl', 1000) &&
+             (!('r2WorkerBaseUrl' in data) || data.r2WorkerBaseUrl == null || (data.r2WorkerBaseUrl is string && data.r2WorkerBaseUrl.size() <= 1000 && (data.r2WorkerBaseUrl == '' || data.r2WorkerBaseUrl.matches('^https://.*')))) &&
              (!('maxVideoSizeMb' in data) || (data.maxVideoSizeMb is int && data.maxVideoSizeMb >= 1 && data.maxVideoSizeMb <= 2048)) &&
              (!('maxPdfSizeMb' in data) || (data.maxPdfSizeMb is int && data.maxPdfSizeMb >= 1 && data.maxPdfSizeMb <= 1024)) &&
              (!('maxImageSizeMb' in data) || (data.maxImageSizeMb is int && data.maxImageSizeMb >= 1 && data.maxImageSizeMb <= 256)) &&
              (!('r2StorageLimitGb' in data) || (data.r2StorageLimitGb is int && data.r2StorageLimitGb >= 1 && data.r2StorageLimitGb <= 500)) &&
              (!('b2StorageLimitGb' in data) || (data.b2StorageLimitGb is int && data.b2StorageLimitGb >= 0 && data.b2StorageLimitGb <= 500)) &&
              isOptionalBool(data, 'b2Enabled') &&
-             (!('primaryStorageProvider' in data) || data.primaryStorageProvider == null || data.primaryStorageProvider in ['r2', 'b2']) &&
+             (!('primaryStorageProvider' in data) || data.primaryStorageProvider == null || (data.primaryStorageProvider is string && data.primaryStorageProvider in ['r2', 'b2'])) &&
              (!('totalStorageLimitGb' in data) || (data.totalStorageLimitGb is int && data.totalStorageLimitGb >= 1 && data.totalStorageLimitGb <= 1000)) &&
              data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;

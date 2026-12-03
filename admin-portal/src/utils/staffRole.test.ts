@@ -229,9 +229,10 @@ test('diagnoseClientAdminAccess detects Claim vs Firestore conflicts across mism
     adminDoc: { uid: 'uid_1', active: true, role: 'SUPER_ADMIN' },
   });
   assert.equal(validRoleMismatch.allowed, true);
-  assert.equal(validRoleMismatch.resolvedRole, 'ADMIN');
+  assert.equal(validRoleMismatch.resolvedRole, 'SUPER_ADMIN');
   assert.equal(validRoleMismatch.conflictCheck.hasConflict, true);
   assert.equal(validRoleMismatch.conflictCheck.conflictType, 'ROLE_MISMATCH');
+  assert.equal(validRoleMismatch.warnings.length > 0, true);
 
   const claimWithoutDoc = diagnoseClientAdminAccess({
     uid: 'uid_1',
@@ -673,6 +674,76 @@ test('resolveAdminPortalSession force-refreshes ID token when backend grants SUP
   assert.deepEqual(refreshFlags, [false, true]);
 });
 
+test('abkRole claim NEVER overrides existing /admins/{uid} doc (lower role, invalid fields, UID mismatch, or READ_ERROR fail closed)', () => {
+  // 1. SUPER_ADMIN claim + lower ADMIN /admins/{uid} doc -> doc wins (ADMIN)
+  const downgradeFrontend = resolveFrontendStaffRole({
+    uid: 'uid_downgrade',
+    claims: { abkRole: 'SUPER_ADMIN' },
+    adminDoc: { uid: 'uid_downgrade', active: true, role: 'ADMIN' },
+  });
+  assert.equal(downgradeFrontend?.role, 'ADMIN');
 
+  const downgradeDiag = diagnoseClientAdminAccess({
+    uid: 'uid_downgrade',
+    claims: { abkRole: 'SUPER_ADMIN' },
+    adminDocExists: true,
+    adminDoc: { uid: 'uid_downgrade', active: true, role: 'ADMIN' },
+  });
+  assert.equal(downgradeDiag.allowed, true);
+  assert.equal(downgradeDiag.resolvedRole, 'ADMIN');
+  assert.equal(downgradeDiag.conflictCheck.hasConflict, true);
+  assert.equal(downgradeDiag.conflictCheck.conflictType, 'ROLE_MISMATCH');
 
+  // 2. SUPER_ADMIN claim CANNOT override missing active, string active='true', missing/mismatched uid, or invalid role
+  const invalidDocVariants = [
+    { label: 'missing_active', doc: { uid: 'uid_bad', role: 'SUPER_ADMIN' as const } },
+    { label: 'string_active', doc: { uid: 'uid_bad', active: 'true' as unknown as boolean, role: 'SUPER_ADMIN' as const } },
+    { label: 'missing_uid', doc: { active: true, role: 'SUPER_ADMIN' as const } },
+    { label: 'mismatched_uid', doc: { uid: 'other_uid', active: true, role: 'SUPER_ADMIN' as const } },
+    { label: 'invalid_role', doc: { uid: 'uid_bad', active: true, role: 'STUDENT' as unknown as 'ADMIN' } },
+  ];
 
+  for (const variant of invalidDocVariants) {
+    assert.equal(
+      resolveFrontendStaffRole({
+        uid: 'uid_bad',
+        claims: { abkRole: 'SUPER_ADMIN' },
+        adminDoc: variant.doc,
+      }),
+      null,
+      `Expected null for ${variant.label}`
+    );
+
+    const diag = diagnoseClientAdminAccess({
+      uid: 'uid_bad',
+      claims: { abkRole: 'SUPER_ADMIN' },
+      adminDocExists: true,
+      adminDoc: variant.doc,
+    });
+    assert.equal(diag.allowed, false, `Expected allowed=false for ${variant.label}`);
+    assert.equal(diag.resolvedRole, null, `Expected resolvedRole=null for ${variant.label}`);
+  }
+
+  // active: false throws disabled error even with SUPER_ADMIN claim
+  assert.throws(
+    () =>
+      resolveFrontendStaffRole({
+        uid: 'uid_disabled',
+        claims: { abkRole: 'SUPER_ADMIN' },
+        adminDoc: { uid: 'uid_disabled', active: false, role: 'SUPER_ADMIN' },
+      }),
+    /تعطيل/
+  );
+
+  // 3. Firestore READ_ERROR fails closed even when abkRole claim is SUPER_ADMIN
+  const readErrorDiag = diagnoseClientAdminAccess({
+    uid: 'uid_err',
+    claims: { abkRole: 'SUPER_ADMIN' },
+    adminDocExists: false,
+    adminDoc: null,
+    adminDocError: { code: 'firestore/unavailable', message: 'Network unavailable' },
+  });
+  assert.equal(readErrorDiag.allowed, false);
+  assert.equal(readErrorDiag.resolvedRole, null);
+  assert.equal(readErrorDiag.primaryReasonCode, 'FIRESTORE_NETWORK_ERROR');
+});

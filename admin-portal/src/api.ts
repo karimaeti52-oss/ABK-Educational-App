@@ -1,4 +1,4 @@
-import { firebaseAuth } from './firebase';
+import { firebaseAuth, getAppCheckTokenHeader } from './firebase';
 import type { AdminEntry, AuthUserRecord, StaffRole, UserAccountStatus } from './types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
@@ -17,10 +17,16 @@ export class ApiError extends Error {
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const user = firebaseAuth.currentUser;
   if (!user) throw new ApiError(401, 'UNAUTHORIZED', 'يرجى تسجيل الدخول أولاً.');
-  const token = await user.getIdToken();
+  const [token, appCheckToken] = await Promise.all([
+    user.getIdToken(),
+    getAppCheckTokenHeader(),
+  ]);
 
   const headers = new Headers(init.headers || {});
   headers.set('Authorization', `Bearer ${token}`);
+  if (appCheckToken && !headers.has('X-Firebase-AppCheck')) {
+    headers.set('X-Firebase-AppCheck', appCheckToken);
+  }
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }

@@ -68,7 +68,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: gen-lang-client-0343268738.firebasestorage.app
           VITE_FIREBASE_DATABASE_ID: ai-studio-android-abk-452af8d1-cf14-40e7-aead-48a40e7f239d
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '' }}
-          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY || '' }}
+          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY || secrets.VITE_RECAPTCHA_SITE_KEY || '' }}
           VITE_API_BASE_URL: ${{ inputs.api_base_url || vars.VITE_API_BASE_URL || '' }}
           VITE_R2_WORKER_URL: ${{ vars.VITE_R2_WORKER_URL || '' }}
         run: npm run build
@@ -100,7 +100,15 @@ jobs:
               sys.exit(1)
 
           rules = pathlib.Path("firestore.rules").read_text(encoding="utf-8")
-          for req in ("isSuperAdmin()", "adminDocData().active == true", "allow read, write: if false;"):
+          for req in (
+              "isSuperAdmin()",
+              "'uid' in adminDocData()",
+              "adminDocData().active is bool",
+              "adminDocData().active == true",
+              "primaryStorageProvider",
+              "r2WorkerBaseUrl",
+              "allow read, write: if false;",
+          ):
               if req not in rules:
                   print(f"::error::Missing strict rule safeguard `{req}` in firestore.rules", file=sys.stderr)
                   sys.exit(1)
@@ -202,13 +210,15 @@ jobs:
       - name: Publish Cloudflare Pages Arabic Summary
         env:
           PAGES_PROJECT: ${{ steps.resolve_pages_project.outputs.project_name }}
+          APP_CHECK_SITE_KEY_SET: ${{ (vars.VITE_RECAPTCHA_SITE_KEY != '' || secrets.VITE_RECAPTCHA_SITE_KEY != '') && 'true' || 'false' }}
         run: |
           {
             echo "## تم نشر لوحة إدارة مداد التعليمية على Cloudflare Pages بنجاح"
             echo "- **مشروع Cloudflare Pages:** \`${PAGES_PROJECT}\`"
             echo "- **الرابط المتوقع:** \`https://${PAGES_PROJECT}.pages.dev\`"
             echo "- **فصل Cloudflare Worker:** لم يتم لمس مجلد \`cloudflare-worker\` أو العامل \`midad-r2-worker\`."
-            echo "- **تذكير مهم:** تأكد من وجود \`${PAGES_PROJECT}.pages.dev\` ضمن **Firebase Console → Authentication → Settings → Authorized domains**."
+            echo "- **حالة App Check في حزمة البناء:** \`VITE_RECAPTCHA_SITE_KEY configured: ${APP_CHECK_SITE_KEY_SET}\`"
+            echo "- **تذكير مهم:** تأكد من وجود \`${PAGES_PROJECT}.pages.dev\` ضمن **Firebase Console → Authentication → Settings → Authorized domains** وفي نطاقات **reCAPTCHA v3** إذا كان App Check Enforcement مفعّلاً على Firestore."
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-github-pages:
@@ -243,7 +253,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: gen-lang-client-0343268738.firebasestorage.app
           VITE_FIREBASE_DATABASE_ID: ai-studio-android-abk-452af8d1-cf14-40e7-aead-48a40e7f239d
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '' }}
-          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY || '' }}
+          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY || secrets.VITE_RECAPTCHA_SITE_KEY || '' }}
           VITE_API_BASE_URL: ${{ inputs.api_base_url || vars.VITE_API_BASE_URL || '' }}
           VITE_R2_WORKER_URL: ${{ vars.VITE_R2_WORKER_URL || '' }}
         run: |
@@ -340,7 +350,15 @@ jobs:
               sys.exit(1)
 
           rules = pathlib.Path("firestore.rules").read_text(encoding="utf-8")
-          for req in ("isSuperAdmin()", "adminDocData().active == true", "allow read, write: if false;"):
+          for req in (
+              "isSuperAdmin()",
+              "'uid' in adminDocData()",
+              "adminDocData().active is bool",
+              "adminDocData().active == true",
+              "primaryStorageProvider",
+              "r2WorkerBaseUrl",
+              "allow read, write: if false;",
+          ):
               if req not in rules:
                   print(f"::error::Missing strict safeguard `{req}` in firestore.rules", file=sys.stderr)
                   sys.exit(1)

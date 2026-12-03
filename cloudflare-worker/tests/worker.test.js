@@ -870,6 +870,21 @@ test('Worker auth enforces unified strict /admins/{uid} policy (active === true 
           active: { booleanValue: false },
           role: { stringValue: 'SUPER_ADMIN' },
         },
+        'documents/admins/doc_viewer_with_super_claim': {
+          uid: { stringValue: 'doc_viewer_with_super_claim' },
+          active: { booleanValue: true },
+          role: { stringValue: 'VIEWER' },
+        },
+        'documents/admins/doc_string_active_with_claim': {
+          uid: { stringValue: 'doc_string_active_with_claim' },
+          active: { stringValue: 'true' },
+          role: { stringValue: 'SUPER_ADMIN' },
+        },
+        'documents/admins/doc_super_with_stale_claim': {
+          uid: { stringValue: 'doc_super_with_stale_claim' },
+          active: { booleanValue: true },
+          role: { stringValue: 'SUPER_ADMIN' },
+        },
       },
     }),
   });
@@ -883,6 +898,18 @@ test('Worker auth enforces unified strict /admins/{uid} policy (active === true 
     privateKey,
     makeClaims('doc_disabled_with_claim', 'dis@midad.test', { abkRole: 'SUPER_ADMIN' })
   );
+  const viewerWithSuperClaimToken = await signTestJwt(
+    privateKey,
+    makeClaims('doc_viewer_with_super_claim', 'vs@midad.test', { abkRole: 'SUPER_ADMIN' })
+  );
+  const stringActiveWithClaimToken = await signTestJwt(
+    privateKey,
+    makeClaims('doc_string_active_with_claim', 'sa@midad.test', { abkRole: 'SUPER_ADMIN' })
+  );
+  const staleClaimSuperDocToken = await signTestJwt(
+    privateKey,
+    makeClaims('doc_super_with_stale_claim', 'sc@midad.test', { abkRole: 'VIEWER' })
+  );
 
   const okRes = await worker.fetch(
     new Request('https://r2.midad.edu/quota', { headers: { Authorization: `Bearer ${activeToken}` } }),
@@ -891,8 +918,14 @@ test('Worker auth enforces unified strict /admins/{uid} policy (active === true 
   assert.equal(okRes.status, 200);
 
   const superWhitespaceToken = await signTestJwt(privateKey, makeClaims('doc_super_whitespace', 'super@midad.test'));
-  const uidMismatchToken = await signTestJwt(privateKey, makeClaims('doc_uid_mismatch', 'um@midad.test'));
-  const missingUidToken = await signTestJwt(privateKey, makeClaims('doc_missing_uid', 'mu@midad.test'));
+  const uidMismatchToken = await signTestJwt(
+    privateKey,
+    makeClaims('doc_uid_mismatch', 'um@midad.test', { abkRole: 'SUPER_ADMIN' })
+  );
+  const missingUidToken = await signTestJwt(
+    privateKey,
+    makeClaims('doc_missing_uid', 'mu@midad.test', { abkRole: 'SUPER_ADMIN' })
+  );
   const viewerToken = await signTestJwt(privateKey, makeClaims('doc_viewer', 'vw@midad.test'));
 
   const superOkRes = await worker.fetch(
@@ -901,11 +934,19 @@ test('Worker auth enforces unified strict /admins/{uid} policy (active === true 
   );
   assert.equal(superOkRes.status, 200);
 
+  const staleClaimOkRes = await worker.fetch(
+    new Request('https://r2.midad.edu/quota', { headers: { Authorization: `Bearer ${staleClaimSuperDocToken}` } }),
+    env
+  );
+  assert.equal(staleClaimOkRes.status, 200);
+
   for (const deniedToken of [
     missingActiveToken,
     missingRoleToken,
     invalidRoleToken,
     disabledWithClaimToken,
+    viewerWithSuperClaimToken,
+    stringActiveWithClaimToken,
     uidMismatchToken,
     missingUidToken,
     viewerToken,

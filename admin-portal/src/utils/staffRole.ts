@@ -61,40 +61,6 @@ export function resolveFrontendStaffRole({
   claims: Record<string, unknown> | null | undefined;
   adminDoc: Partial<AdminEntry> | null | undefined;
 }): FrontendStaffRoleResult | null {
-  if (adminDoc && adminDoc.active === false) {
-    throw new Error('تم تعطيل صلاحية هذا الحساب الإداري.');
-  }
-
-  const validClaimRole = normalizeStaffRole(claims?.abkRole) ?? undefined;
-
-  let adminDocRole: StaffRole | undefined;
-  let adminPermissions: string[] = [];
-  let docTeacherId: string | null = null;
-
-  // Enforce strict active === true, matching UID (when uid is provided), and explicit role within VALID_STAFF_ROLES
-  if (adminDoc && adminDoc.active === true) {
-    const cleanExpectedUid = normalizeIdentifierValue(uid);
-    const cleanDocUid = normalizeIdentifierValue(adminDoc.uid);
-    const uidValid = cleanExpectedUid
-      ? cleanDocUid === cleanExpectedUid
-      : adminDoc.uid === undefined || cleanDocUid.length > 0;
-
-    const validDocRole = normalizeStaffRole(adminDoc.role);
-    if (uidValid && validDocRole) {
-      adminDocRole = validDocRole;
-      adminPermissions = Array.isArray(adminDoc.permissions)
-        ? adminDoc.permissions.filter((p): p is string => typeof p === 'string')
-        : [];
-      docTeacherId =
-        typeof adminDoc.teacherId === 'string' && adminDoc.teacherId ? adminDoc.teacherId : null;
-    }
-  }
-
-  const resolvedRole: StaffRole | null = validClaimRole || adminDocRole || null;
-  if (!resolvedRole) {
-    return null;
-  }
-
   const claimPermissions = Array.isArray(claims?.abkPermissions)
     ? (claims.abkPermissions as unknown[]).filter((p): p is string => typeof p === 'string')
     : [];
@@ -102,10 +68,53 @@ export function resolveFrontendStaffRole({
   const claimTeacherId =
     typeof claims?.teacherId === 'string' && claims.teacherId ? claims.teacherId : null;
 
+  // Authoritative rule parity with firestore.rules:
+  // Whenever /admins/{uid} exists, it is the SOLE source of truth and token claims can NEVER override it.
+  if (adminDoc !== null && adminDoc !== undefined) {
+    if (adminDoc.active === false) {
+      throw new Error('تم تعطيل صلاحية هذا الحساب الإداري.');
+    }
+
+    if (typeof adminDoc.active !== 'boolean' || adminDoc.active !== true) {
+      return null;
+    }
+
+    const cleanExpectedUid = normalizeIdentifierValue(uid);
+    const cleanDocUid = normalizeIdentifierValue(adminDoc.uid);
+    const uidValid = cleanExpectedUid
+      ? cleanDocUid === cleanExpectedUid
+      : adminDoc.uid === undefined || cleanDocUid.length > 0;
+    if (!uidValid) {
+      return null;
+    }
+
+    const validDocRole = normalizeStaffRole(adminDoc.role);
+    if (!validDocRole) {
+      return null;
+    }
+
+    const adminPermissions = Array.isArray(adminDoc.permissions)
+      ? adminDoc.permissions.filter((p): p is string => typeof p === 'string')
+      : [];
+    const docTeacherId =
+      typeof adminDoc.teacherId === 'string' && adminDoc.teacherId ? adminDoc.teacherId : null;
+
+    return {
+      role: validDocRole,
+      permissions: adminPermissions.length > 0 ? adminPermissions : claimPermissions,
+      teacherId: docTeacherId || claimTeacherId,
+    };
+  }
+
+  const validClaimRole = normalizeStaffRole(claims?.abkRole) ?? undefined;
+  if (!validClaimRole) {
+    return null;
+  }
+
   return {
-    role: resolvedRole,
-    permissions: adminPermissions.length > 0 ? adminPermissions : claimPermissions,
-    teacherId: docTeacherId || claimTeacherId,
+    role: validClaimRole,
+    permissions: claimPermissions,
+    teacherId: claimTeacherId,
   };
 }
 
@@ -405,19 +414,21 @@ export function diagnoseClientAdminAccess({
     conflictCheck = {
       hasConflict: true,
       conflictType: 'ROLE_MISMATCH',
-      summary: `تعارض بين Custom Claim (abkRole=${normalizedClaimForCompare}) والدور في وثيقة admins/{uid} (${normalizedDocForCompare}).`,
+      summary: `تعارض بين وثيقة admins/{uid} (${normalizedDocForCompare}) وCustom Claim (abkRole=${normalizedClaimForCompare}) — قواعد Firestore تعتمد الوثيقة عند وجودها.`,
     };
   } else if (validClaimRole && adminDocCheck.status !== 'VALID_ACTIVE') {
     conflictCheck = {
       hasConflict: true,
       conflictType: 'CLAIM_WITHOUT_ACTIVE_DOC',
-      summary: `تعارض: يوجد Custom Claim صالح (${validClaimRole}) بينما وثيقة admins/{uid} غير صالحة/غير فعالة (${adminDocCheck.summary})`,
+      summary: adminDocExists
+        ? `تعارض مانع: يوجد Custom Claim (${validClaimRole}) بينما وثيقة admins/{uid} غير صالحة/غير نشطة (${adminDocCheck.summary})، ولا تسمح قواعد Firestore بتجاوزها.`
+        : `تعارض: يوجد Custom Claim صالح (${validClaimRole}) بينما وثيقة admins/{uid} غير موجودة.`,
     };
   } else if (!validClaimRole && adminDocCheck.status === 'VALID_ACTIVE') {
     conflictCheck = {
       hasConflict: true,
       conflictType: 'DOC_WITHOUT_VALID_CLAIM',
-      summary: `تعارض غير مانع للدخول: وثيقة admins/{uid} نشطة بدور ${adminDocCheck.validRole}، لكن Custom Claim (abkRole) غير مضبوط في التوكن (قواعد Storage فقط تتطلب Claim).`,
+      summary: `ملاحظة تزامن: وثيقة admins/{uid} نشطة بدور ${adminDocCheck.validRole}، لكن Custom Claim (abkRole) غير مضبوط في التوكن (قواعد Storage Worker تتطلب Claim أو وثيقة نشطة).`,
     };
   } else {
     conflictCheck = {
@@ -439,16 +450,6 @@ export function diagnoseClientAdminAccess({
   if (backendErrorMessage) {
     primaryReasonCode = 'BACKEND_FORBIDDEN';
     primaryMessage = backendErrorMessage;
-  } else if (adminDocExists && adminDoc?.active === false) {
-    primaryReasonCode = 'ADMIN_DISABLED';
-    primaryMessage = conflictCheck.hasConflict
-      ? `تم رفض الدخول: الحساب معطّل في وثيقة admins/{uid} (active=false)، مع وجود تعارض مع Custom Claim (${rawClaimRole}).`
-      : 'تم تعطيل صلاحية هذا الحساب الإداري (active=false في وثيقة admins/{uid}).';
-  } else if (validClaimRole || effectiveDocRole) {
-    allowed = true;
-    resolvedRole = validClaimRole || effectiveDocRole;
-    primaryReasonCode = 'ALLOWED';
-    primaryMessage = `تم التحقق من الصلاحية بنجاح (${resolvedRole}).`;
   } else if (adminDocCheck.status === 'READ_ERROR') {
     if (adminDocCheck.errorKind === 'PERMISSION_DENIED') {
       primaryReasonCode = 'FIRESTORE_PERMISSION_ERROR';
@@ -459,24 +460,47 @@ export function diagnoseClientAdminAccess({
     } else {
       primaryReasonCode = 'FIRESTORE_UNKNOWN_ERROR';
     }
-    primaryMessage = `رفض الدخول: ${adminDocCheck.summary} ولا يوجد Custom Claim (abkRole) صالح.`;
-  } else if (conflictCheck.conflictType === 'ROLE_MISMATCH') {
-    primaryReasonCode = 'CLAIM_DOC_CONFLICT';
-    primaryMessage = `رفض الدخول: ${conflictCheck.summary} ولا يحمل أي منهما دوراً معتمداً وفعالاً.`;
-  } else if (adminDocCheck.status === 'NOT_FOUND') {
+    primaryMessage = `رفض الدخول: ${adminDocCheck.summary} (لا يمكن اعتماد Custom Claim قبل التحقق من وثيقة admins/{uid}).`;
+  } else if (adminDocExists) {
+    if (adminDoc?.active === false) {
+      primaryReasonCode = 'ADMIN_DISABLED';
+      primaryMessage = conflictCheck.hasConflict
+        ? `تم رفض الدخول: الحساب معطّل في وثيقة admins/{uid} (active=false)، ولا يسمح بتجاوزه عبر Custom Claim.`
+        : 'تم تعطيل صلاحية هذا الحساب الإداري (active=false في وثيقة admins/{uid}).';
+    } else if (effectiveDocRole) {
+      allowed = true;
+      resolvedRole = effectiveDocRole;
+      primaryReasonCode = 'ALLOWED';
+      primaryMessage = `تم التحقق من الصلاحية عبر وثيقة admins/{uid} (${resolvedRole}).`;
+    } else if (adminDocCheck.status === 'ACTIVE_NOT_TRUE') {
+      primaryReasonCode = 'ADMIN_DOC_INACTIVE';
+      primaryMessage = validClaimRole
+        ? `رفض الدخول: ${adminDocCheck.summary} قواعد Firestore لا تسمح لـ Custom Claim بتجاوز وثيقة admins/{uid} غير النشطة.`
+        : `رفض الدخول: ${adminDocCheck.summary}`;
+    } else if (adminDocCheck.status === 'UID_MISMATCH') {
+      primaryReasonCode = 'ADMIN_DOC_UID_MISMATCH';
+      primaryMessage = validClaimRole
+        ? `رفض الدخول: ${adminDocCheck.summary} قواعد Firestore لا تسمح لـ Custom Claim بتجاوز وثيقة admins/{uid} غير المطابقة.`
+        : `رفض الدخول: ${adminDocCheck.summary}`;
+    } else if (conflictCheck.conflictType === 'ROLE_MISMATCH') {
+      primaryReasonCode = 'CLAIM_DOC_CONFLICT';
+      primaryMessage = `رفض الدخول: ${conflictCheck.summary}`;
+    } else {
+      primaryReasonCode = 'ADMIN_DOC_INVALID_ROLE';
+      primaryMessage = validClaimRole
+        ? `رفض الدخول: ${adminDocCheck.summary} قواعد Firestore لا تسمح لـ Custom Claim بتجاوز وثيقة admins/{uid} بدور غير صالح.`
+        : `رفض الدخول: ${adminDocCheck.summary}`;
+    }
+  } else if (validClaimRole) {
+    allowed = true;
+    resolvedRole = validClaimRole;
+    primaryReasonCode = 'ALLOWED';
+    primaryMessage = `تم التحقق من الصلاحية عبر Custom Claim (${resolvedRole}) في غياب وثيقة admins/{uid}.`;
+  } else {
     primaryReasonCode = 'ADMIN_DOC_MISSING';
     primaryMessage = rawClaimRole
       ? `رفض الدخول: وثيقة admins/{uid} غير موجودة، وقيمة Custom Claim (abkRole=${formatRawValueForDiagnostics(rawClaimRole)}) غير صالحة.`
       : 'رفض الدخول: وثيقة admins/{uid} غير موجودة في قاعدة البيانات، وCustom Claim (abkRole) غير مضبوط في التوكن.';
-  } else if (adminDocCheck.status === 'ACTIVE_NOT_TRUE') {
-    primaryReasonCode = 'ADMIN_DOC_INACTIVE';
-    primaryMessage = `رفض الدخول: ${adminDocCheck.summary} ولا يوجد Custom Claim (abkRole) صالح.`;
-  } else if (adminDocCheck.status === 'UID_MISMATCH') {
-    primaryReasonCode = 'ADMIN_DOC_UID_MISMATCH';
-    primaryMessage = `رفض الدخول: ${adminDocCheck.summary} ولا يوجد Custom Claim (abkRole) صالح.`;
-  } else {
-    primaryReasonCode = 'ADMIN_DOC_INVALID_ROLE';
-    primaryMessage = `رفض الدخول: ${adminDocCheck.summary} ولا يوجد Custom Claim (abkRole) صالح.`;
   }
 
   const findings: string[] = [claimCheck.summary, adminDocCheck.summary];
@@ -484,27 +508,25 @@ export function diagnoseClientAdminAccess({
 
   if (conflictCheck.hasConflict) {
     findings.push(conflictCheck.summary);
+    if (allowed && conflictCheck.conflictType === 'ROLE_MISMATCH') {
+      warnings.push(
+        `تنبيه تعارض دور: تعتمد قواعد Firestore دور وثيقة admins/{uid} (${resolvedRole}) وتتجاهل Custom Claim (${normalizedClaimForCompare}). قم بمزامنة Claim والوثيقة لتفادي التباس الصلاحيات.`
+      );
+    }
   }
   if (adminDocCheck.exists && adminDocCheck.uidMatches === false) {
     findings.push('تنبيه: الحقل uid داخل وثيقة admins/{uid} مفقود أو لا يطابق معرف الحساب الحالي.');
   }
   if (adminDocCheck.hasRoleFormattingArtifacts && adminDocCheck.rawRoleDisplay && adminDocCheck.validRole) {
-    const roleWarn = `تنبيه: الحقل role في Firestore يحتوي مسافات أو محارف غير مرئية (${adminDocCheck.rawRoleDisplay}) — أعد كتابة ${adminDocCheck.validRole} نظيفاً بدون سطر جديد أو مسافات في Firebase Console؛ لأن قواعد Firestore تقارن القيمة حرفياً وقد ترفض حفظ الإعدادات أو المحتوى (permission-denied) ما لم يكن Custom Claim مضبوطاً.`;
+    const roleWarn = `تنبيه: الحقل role في Firestore يحتوي مسافات أو محارف غير مرئية (${adminDocCheck.rawRoleDisplay}) — أعد كتابة ${adminDocCheck.validRole} نظيفاً بدون سطر جديد أو مسافات في Firebase Console؛ لأن قواعد Firestore تقارن القيمة حرفياً وقد ترفض حفظ الإعدادات أو المحتوى (permission-denied).`;
     findings.push(roleWarn);
-    if (!validClaimRole) {
-      warnings.push(roleWarn);
-    }
+    warnings.push(roleWarn);
   }
   if (adminDocCheck.hasUidFormattingArtifacts) {
     const uidWarn =
       'تنبيه: الحقل uid في Firestore يحتوي مسافات أو محارف غير مرئية — أعد كتابة UID نظيفاً في Firestore Console لضمان عمل قواعد Firestore.';
     findings.push(uidWarn);
-    if (!validClaimRole) {
-      warnings.push(uidWarn);
-    }
-  }
-  if (adminDocCheck.status === 'READ_ERROR' && allowed) {
-    findings.push('تنبيه: تم السماح مؤقتاً استناداً إلى Custom Claim (abkRole) الصالح رغم تعذر قراءة وثيقة admins/{uid}.');
+    warnings.push(uidWarn);
   }
 
   return {

@@ -1106,8 +1106,9 @@ test('All auth/RBAC layers unify strict active === true + valid role policy with
   assert.ok(rules.includes("data.keys().hasAll(['uid', 'email', 'role', 'active', 'grantedBy', 'createdAt'])"));
 
   const workerAuth = fs.readFileSync(path.join(root, 'cloudflare-worker/src/auth.js'), 'utf8');
-  assert.ok(workerAuth.includes('adminDoc.active === false'));
+  assert.ok(workerAuth.includes('if (adminDoc)'));
   assert.ok(workerAuth.includes('adminDoc.active === true'));
+  assert.ok(workerAuth.includes("role: 'STUDENT', authorized: false"));
 });
 
 test('Backend RBAC accepts active SUPER_ADMIN /admins/{uid} without Custom Claim, normalizes hidden formatting, and rejects UID mismatches', async () => {

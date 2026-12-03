@@ -8,7 +8,7 @@ import {
   uploadBytesResumable,
   type UploadTask,
 } from 'firebase/storage';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { getToken, initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from 'firebase/app-check';
 
 const viteEnv: Record<string, string | undefined> =
   (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
@@ -28,15 +28,74 @@ export const FIRESTORE_DATABASE_ID =
 
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 
-const recaptchaKey = viteEnv.VITE_RECAPTCHA_SITE_KEY;
+const recaptchaKey = (viteEnv.VITE_RECAPTCHA_SITE_KEY || '').trim();
+let appCheckInstance: AppCheck | null = null;
+let appCheckInitError: string | null = null;
+
 if (recaptchaKey && typeof window !== 'undefined') {
   try {
-    initializeAppCheck(app, {
+    appCheckInstance = initializeAppCheck(app, {
       provider: new ReCaptchaV3Provider(recaptchaKey),
       isTokenAutoRefreshEnabled: true,
     });
+  } catch (err) {
+    appCheckInitError = err instanceof Error ? err.message : 'App Check initialization failed';
+  }
+}
+
+export interface AppCheckDiagnosticStatus {
+  siteKeyConfigured: boolean;
+  sdkInitialized: boolean;
+  initError: string | null;
+  tokenReady: boolean | null;
+  tokenError: string | null;
+}
+
+export function getAppCheckDiagnosticState(): Omit<AppCheckDiagnosticStatus, 'tokenReady' | 'tokenError'> {
+  return {
+    siteKeyConfigured: Boolean(recaptchaKey),
+    sdkInitialized: Boolean(appCheckInstance),
+    initError: appCheckInitError,
+  };
+}
+
+export async function probeAppCheckStatus(): Promise<AppCheckDiagnosticStatus> {
+  const base = getAppCheckDiagnosticState();
+  if (!base.siteKeyConfigured || !appCheckInstance) {
+    return {
+      ...base,
+      tokenReady: false,
+      tokenError: base.initError,
+    };
+  }
+  try {
+    const res = await getToken(appCheckInstance, false);
+    const hasToken = Boolean(res && typeof res.token === 'string' && res.token.length > 0);
+    return {
+      ...base,
+      tokenReady: hasToken,
+      tokenError: hasToken ? null : 'لم يُرجع مزود App Check رمزاً صالحاً.',
+    };
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    return {
+      ...base,
+      tokenReady: false,
+      tokenError: code || (err instanceof Error ? err.message : 'تعذر التحقق من App Check'),
+    };
+  }
+}
+
+export async function getAppCheckTokenHeader(): Promise<string | null> {
+  if (!appCheckInstance) return null;
+  try {
+    const res = await getToken(appCheckInstance, false);
+    return res?.token || null;
   } catch {
-    // Ignore duplicate AppCheck init in HMR
+    return null;
   }
 }
 

@@ -164,7 +164,21 @@ export async function resolveStaffAuthorization(env, idToken, fetchImpl = fetch)
     `admins/${encodeURIComponent(payload.sub)}`,
     fetchImpl
   );
-  if (adminDoc && adminDoc.active === false) {
+
+  if (adminDoc) {
+    if (adminDoc.active === true) {
+      const docUid = normalizeIdentifierValue(adminDoc.uid);
+      const uidMatches = docUid === payload.sub;
+      const docRole = normalizeStaffRole(adminDoc.role);
+      if (uidMatches && docRole) {
+        return {
+          uid: payload.sub,
+          email,
+          role: docRole,
+          authorized: WRITE_STAFF_ROLES.has(docRole),
+        };
+      }
+    }
     return { uid: payload.sub, email, role: 'STUDENT', authorized: false };
   }
 
@@ -176,20 +190,6 @@ export async function resolveStaffAuthorization(env, idToken, fetchImpl = fetch)
       role: claimRole,
       authorized: WRITE_STAFF_ROLES.has(claimRole),
     };
-  }
-
-  if (adminDoc && adminDoc.active === true) {
-    const docUid = normalizeIdentifierValue(adminDoc.uid);
-    const uidMatches = docUid === payload.sub;
-    const docRole = normalizeStaffRole(adminDoc.role);
-    if (uidMatches && docRole) {
-      return {
-        uid: payload.sub,
-        email,
-        role: docRole,
-        authorized: WRITE_STAFF_ROLES.has(docRole),
-      };
-    }
   }
 
   return { uid: payload.sub, email, role: 'STUDENT', authorized: false };

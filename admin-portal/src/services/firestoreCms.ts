@@ -4,6 +4,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   serverTimestamp,
@@ -12,7 +13,12 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { firebaseAuth, firestoreDb } from '../firebase';
+import {
+  firebaseAuth,
+  FIRESTORE_DATABASE_ID,
+  firestoreDb,
+  probeAppCheckStatus,
+} from '../firebase';
 import type {
   AdminEntry,
   AndroidReleaseManifest,
@@ -40,6 +46,8 @@ import {
   buildSanitizedPlatformConfigPayload,
   formatPlatformSettingsSaveError,
   payloadIncludesStorageSettings,
+  runPlatformConfigSavePreflight,
+  type PlatformConfigSavePreflightResult,
   type PlatformConfigWriteScope,
 } from '../utils/platformConfig';
 
@@ -329,16 +337,24 @@ export async function commitSortOrderBatch(
   await batch.commit();
 }
 
-export async function savePlatformConfig(
+export class PlatformConfigSaveError extends Error {
+  preflight: PlatformConfigSavePreflightResult | null;
+
+  constructor(message: string, preflight: PlatformConfigSavePreflightResult | null = null) {
+    super(message);
+    this.name = 'PlatformConfigSaveError';
+    this.preflight = preflight;
+  }
+}
+
+export function buildPlatformConfigWritePayload(
   config: Partial<PlatformConfig>,
   staff: StaffSession | null,
-  options?: { scope?: PlatformConfigWriteScope }
-) {
-  const scope: PlatformConfigWriteScope = options?.scope ?? 'full';
+  scope: PlatformConfigWriteScope
+): Record<string, unknown> {
   const currentUser = firebaseAuth.currentUser;
   const uid = staff?.uid || currentUser?.uid || 'admin';
-
-  const normalizedPayload = buildSanitizedPlatformConfigPayload({
+  return buildSanitizedPlatformConfigPayload({
     config: {
       ...DEFAULT_PLATFORM_CONFIG,
       ...config,
@@ -350,11 +366,57 @@ export async function savePlatformConfig(
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   });
+}
+
+export async function preflightPlatformConfigSave(
+  config: Partial<PlatformConfig>,
+  staff: StaffSession | null,
+  options?: { scope?: PlatformConfigWriteScope; forceRefreshToken?: boolean }
+): Promise<PlatformConfigSavePreflightResult> {
+  const scope: PlatformConfigWriteScope = options?.scope ?? 'full';
+  const currentUser = firebaseAuth.currentUser;
+  const normalizedPayload = buildPlatformConfigWritePayload(config, staff, scope);
+
+  return runPlatformConfigSavePreflight({
+    uid: currentUser?.uid || staff?.uid || null,
+    databaseId: FIRESTORE_DATABASE_ID,
+    payload: normalizedPayload,
+    scope,
+    staff,
+    readIdTokenResult: currentUser
+      ? async () => {
+          try {
+            return await currentUser.getIdTokenResult(Boolean(options?.forceRefreshToken));
+          } catch {
+            return await currentUser.getIdTokenResult(true);
+          }
+        }
+      : undefined,
+    readOwnAdminDoc: currentUser
+      ? (targetUid) => getDoc(doc(firestoreDb, 'admins', targetUid))
+      : undefined,
+    probeAppCheck: probeAppCheckStatus,
+  });
+}
+
+export async function savePlatformConfig(
+  config: Partial<PlatformConfig>,
+  staff: StaffSession | null,
+  options?: { scope?: PlatformConfigWriteScope }
+): Promise<PlatformConfigSavePreflightResult> {
+  const scope: PlatformConfigWriteScope = options?.scope ?? 'full';
+  const currentUser = firebaseAuth.currentUser;
+  const normalizedPayload = buildPlatformConfigWritePayload(config, staff, scope);
 
   if (payloadIncludesStorageSettings(normalizedPayload) && staff && staff.role !== 'SUPER_ADMIN') {
-    throw new Error(
+    throw new PlatformConfigSaveError(
       'تعديل إعدادات التخزين (Backblaze B2 / Cloudflare R2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.'
     );
+  }
+
+  const preflight = await preflightPlatformConfigSave(config, staff, { scope });
+  if (!preflight.ok) {
+    throw new PlatformConfigSaveError(preflight.userMessage, preflight);
   }
 
   const configRef = doc(firestoreDb, 'platformConfig', 'main');
@@ -393,10 +455,26 @@ export async function savePlatformConfig(
         await currentUser.getIdToken(true);
         await writeDoc();
       } catch (retryErr) {
-        throw new Error(formatPlatformSettingsSaveError(retryErr, staff));
+        const refreshedPreflight = await preflightPlatformConfigSave(config, staff, {
+          scope,
+          forceRefreshToken: true,
+        }).catch(() => preflight);
+        throw new PlatformConfigSaveError(
+          formatPlatformSettingsSaveError(retryErr, staff, {
+            preflight: refreshedPreflight,
+            databaseId: FIRESTORE_DATABASE_ID,
+          }),
+          refreshedPreflight
+        );
       }
     } else {
-      throw new Error(formatPlatformSettingsSaveError(err, staff));
+      throw new PlatformConfigSaveError(
+        formatPlatformSettingsSaveError(err, staff, {
+          preflight,
+          databaseId: FIRESTORE_DATABASE_ID,
+        }),
+        preflight
+      );
     }
   }
 
@@ -407,6 +485,8 @@ export async function savePlatformConfig(
     'main',
     `تحديث ${scope === 'branding' ? 'هوية وتصميم' : 'إعدادات'} المنصة (${String(normalizedPayload.platformName)})`
   );
+
+  return preflight;
 }
 
 export function subscribeAndroidRelease(
