@@ -21,28 +21,32 @@ npm run build   # التحقق من TypeScript وبناء الحزمة الثا�
 تم تجهيز جميع ملفات Cloudflare Pages داخل المشروع:
 - `admin-portal/public/_redirects` (لحل مشكلة إعادة تحميل الصفحات في تطبيقات SPA).
 - `admin-portal/public/_headers` (لإضافة ترويسات الأمان مثل `X-Frame-Options` و`X-Content-Type-Options` و`Referrer-Policy`).
-- `admin-portal/wrangler.jsonc` (لتعريف مشروع `abk-admin-portal` ومجلد الإخراج `./dist`).
+- `admin-portal/wrangler.jsonc` (لتعريف مشروع `abk-educational-app` ومجلد الإخراج `./dist`).
 
 ### خطوات الربط من الهاتف (Cloudflare Dashboard + GitHub):
 1. ادفع آخر التعديلات من هنا إلى مستودع GitHub (`karimaeti52-oss/ABK-Educational-App`).
 2. افتح متصفح الهاتف واذهب إلى لوحة تحكم Cloudflare ثم: **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
 3. اختر مستودع **ABK-Educational-App** والفرع **main**.
 4. أدخل إعدادات البناء التالية بدقة:
-   - **Project name**: `abk-admin-portal`
+   - **Project name**: `abk-educational-app`
    - **Root directory (Build configuration)**: `admin-portal`
    - **Framework preset**: `None` (أو `Vite`)
    - **Build command**: `npm ci && npm run build`
    - **Build output directory**: `dist`
-5. أضف متغيرات البيئة في Cloudflare Pages (**Settings → Environment variables**) — جميعها عامة للواجهة ولا تحتوي أي أسرار إدارية:
+5. أضف متغيرات البيئة في Cloudflare Pages (**Settings → Environment variables**) — متغيرات الواجهة العامة (`VITE_*`) لا تحتوي أي أسرار، بينما مفاتيح الاستيراد الذكي تُضاف كـ **Secret** للـ Pages Functions فقط ولا تُكشف في المتصفح:
    - `VITE_FIREBASE_PROJECT_ID` = `gen-lang-client-0343268738`
    - `VITE_FIREBASE_AUTH_DOMAIN` = `gen-lang-client-0343268738.firebaseapp.com`
    - `VITE_FIREBASE_STORAGE_BUCKET` = `gen-lang-client-0343268738.firebasestorage.app`
    - `VITE_FIREBASE_DATABASE_ID` = `ai-studio-android-abk-452af8d1-cf14-40e7-aead-48a40e7f239d`
+   - `VITE_API_BASE_URL` = *(اتركه فارغاً لاستخدام Pages Functions على نفس النطاق: `/api/youtube/*`)*
    - *(اختياري)* `VITE_FIREBASE_APP_ID` = معرف تطبيق الويب بعد تسجيل Web App في Firebase.
-6. احفظ وابدأ البناء (**Save and Deploy**). سيعطيك Cloudflare رابط HTTPS مجاني مثل `https://abk-admin-portal.pages.dev`.
+   - **أسرار Pages Functions (Production + Preview كـ Encrypt / Secret):**
+     - `YOUTUBE_API_KEY` *(مطلوب لميزة استيراد قوائم YouTube بعد تفعيل YouTube Data API v3)*
+     - `GEMINI_API_KEY` *(اختياري لتفعيل التنظيم الذكي عبر Gemini، وعند غيابه يعمل التحليل القواعدي المحايد)*
+6. احفظ وابدأ البناء (**Save and Deploy**). سيعطيك Cloudflare رابط HTTPS مجاني مثل `https://abk-educational-app.pages.dev` وتعمل معه المسارات `/api/youtube/status` و`/api/youtube/playlist/fetch` و`/api/youtube/playlist/analyze` على النطاق نفسه.
 7. **خطوة إلزامية لتسجيل دخول Google من الرابط الجديد**:
    - افتح **Firebase Console** ← مشروع `gen-lang-client-0343268738` ← **Authentication** ← **Settings** ← **Authorized domains** ← **Add domain**.
-   - أضف نطاق الموقع الفعلي (مثلاً `abk-admin-portal.pages.dev`).
+   - أضف نطاق الموقع الفعلي (`abk-educational-app.pages.dev`).
 
 > **بديل صفري الإعدادات**: يمكنك أيضاً النشر إلى **GitHub Pages** مجاناً من تبويب **Actions → Admin Portal CI → Run workflow → github_pages** (دون أي مفاتيح أو حسابات خارجية).
 

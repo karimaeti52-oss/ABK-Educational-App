@@ -1263,8 +1263,17 @@ test('deploy-admin-and-firebase.yml enforces OIDC/WIF for named Firestore DB and
   assert.ok(content.includes('--config firebase.json'));
   assert.ok(content.includes('pages deploy dist --project-name='));
   assert.ok(content.includes('midad-r2-worker'));
+  assert.ok(content.includes('abk-educational-app'));
+  assert.ok(content.includes('"(default)" in json.dumps'));
+  assert.ok(content.includes('https://api.cloudflare.com/client/v4/accounts/'));
+  assert.ok(content.includes('roles/iam.workloadIdentityUser'));
   assert.ok(content.includes('new GoogleAuth('));
   assert.ok(content.includes('[REDACTED]'));
+
+  const wranglerJsoncPath = path.resolve(import.meta.dirname, '../../wrangler.jsonc');
+  const wranglerJsonc = JSON.parse(fs.readFileSync(wranglerJsoncPath, 'utf8'));
+  assert.equal(wranglerJsonc.name, 'abk-educational-app');
+  assert.equal(wranglerJsonc.pages_build_output_dir, './dist');
 
   const authIdx = content.indexOf('uses: google-github-actions/auth@v2');
   const cliInstallIdx = content.indexOf('npm install --no-save --prefix "${RUNNER_TEMP}/fb-cli" firebase-tools@15');
@@ -1276,6 +1285,7 @@ test('deploy-admin-and-firebase.yml enforces OIDC/WIF for named Firestore DB and
   assert.equal(content.includes('FIREBASE_SERVICE_ACCOUNT_JSON'), false);
   assert.equal(content.includes('FIREBASE_SERVICE_ACCOUNT_BASE64'), false);
   assert.equal(content.includes('deploy-spark-hosting-and-rules'), false);
+  assert.equal(content.includes('abk-admin-portal`'), false);
 });
 
 

@@ -46,6 +46,7 @@ export type NavSectionId =
   | 'teachers'
   | 'explanations'
   | 'videos'
+  | 'youtube_importer'
   | 'materials'
   | 'quizzes'
   | 'media'
@@ -541,3 +542,163 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   TEACHER: 'أستاذ',
   VIEWER: 'مشرف عرض فقط',
 };
+
+export type PlaylistVideoIssueStatus =
+  | 'ok'
+  | 'embed_disabled'
+  | 'private_video'
+  | 'deleted_video'
+  | 'invalid_video'
+  | 'metadata_fetch_failed'
+  | 'incomplete_data';
+
+export type PlaylistDuplicateType = 'NONE' | 'EXISTING_IN_APP' | 'DUPLICATE_IN_PLAYLIST';
+export type PlaylistSaveMode = 'NEW_LESSONS' | 'LESSON_CONTENT_BLOCKS';
+export type PlaylistRowSaveStatus = 'PENDING' | 'SAVED' | 'FAILED' | 'SKIPPED';
+
+export interface YouTubeImporterStatus {
+  ok: boolean;
+  runtime?: string;
+  youtubeConfigured: boolean;
+  geminiConfigured: boolean;
+  geminiModel: string;
+  maxPlaylistPages: number;
+  maxVideos: number;
+  batchSize?: number;
+}
+
+export interface YouTubePlaylistMeta {
+  id: string;
+  url: string;
+  title: string;
+  description: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  itemCount: number;
+  pagesFetched: number;
+  truncated: boolean;
+}
+
+export interface FetchedPlaylistVideo {
+  videoId: string;
+  watchUrl: string;
+  originalOrder: number;
+  title: string;
+  originalDescription: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  durationIso: string;
+  durationLabel: string;
+  embeddable: boolean | null;
+  privacyStatus: string;
+  issueStatus: PlaylistVideoIssueStatus;
+  playableInApp: boolean;
+  issueMessageAr: string;
+}
+
+export interface YouTubeBatchPageInfo {
+  pageToken: string | null;
+  nextPageToken: string | null;
+  hasMore: boolean;
+  fetchedCount: number;
+  totalResultsHint: number;
+  nextPositionOffset: number;
+}
+
+export interface FetchYouTubePlaylistResponse {
+  batchMode?: boolean;
+  playlist: YouTubePlaylistMeta;
+  videos: FetchedPlaylistVideo[];
+  pageInfo?: YouTubeBatchPageInfo;
+  stats: {
+    total: number;
+    playable: number;
+    embedDisabled: number;
+    privateOrDeleted: number;
+    metadataFailed: number;
+    incompleteData: number;
+  };
+  warnings: string[];
+}
+
+export interface PlaylistFetchSessionState {
+  playlistUrl: string;
+  playlistMeta: YouTubePlaylistMeta | null;
+  videos: FetchedPlaylistVideo[];
+  nextPageToken: string | null;
+  hasMore: boolean;
+  batchesCompleted: number;
+  totalResultsHint: number;
+  nextPositionOffset: number;
+  warnings: string[];
+  failedAtBatch: number | null;
+  lastError: string | null;
+}
+
+export interface AiPlaylistSuggestionItem {
+  key: string;
+  videoId: string;
+  originalOrder: number;
+  suggestedOrder: number;
+  suggestedTitle: string;
+  suggestedUnitId: string | null;
+  suggestedUnitTitle: string | null;
+  suggestedLessonId: string | null;
+  suggestedLessonTitle: string;
+  suggestedDescription: string;
+  duplicateType: PlaylistDuplicateType;
+  duplicateSourceTitle: string | null;
+  similarityAlerts: string[];
+  missingDataAlerts: string[];
+  source: 'GEMINI_AI' | 'HEURISTIC_FALLBACK';
+}
+
+export interface AnalyzeYouTubePlaylistResponse {
+  analysisSource: 'GEMINI_AI' | 'HEURISTIC_FALLBACK';
+  disclaimerAr: string;
+  summary: {
+    totalAnalyzed: number;
+    duplicatesCount: number;
+    similarityCount: number;
+    missingDataCount: number;
+  };
+  suggestions: AiPlaylistSuggestionItem[];
+  warnings: string[];
+}
+
+export interface ImportedPlaylistDraftRow extends FetchedPlaylistVideo {
+  rowKey: string;
+  selected: boolean;
+  editedTitle: string;
+  finalDescription: string;
+  suggestedDescription: string;
+  suggestedUnitId: string | null;
+  targetUnitId: string;
+  targetUnitTitle: string;
+  suggestedLessonId: string | null;
+  targetLessonId: string;
+  duplicateType: PlaylistDuplicateType;
+  duplicateSourceTitle: string | null;
+  similarityAlerts: string[];
+  missingDataAlerts: string[];
+  aiSource: 'NONE' | 'GEMINI_AI' | 'HEURISTIC_FALLBACK';
+  saveStatus: PlaylistRowSaveStatus;
+  saveError: string | null;
+  savedEntityId?: string | null;
+}
+
+export interface PlaylistBulkSaveReport {
+  totalAttempted: number;
+  succeededCount: number;
+  failedCount: number;
+  skippedCount: number;
+  createdExplanationId?: string | null;
+  itemResults: Array<{
+    rowKey: string;
+    title: string;
+    status: PlaylistRowSaveStatus;
+    entityId?: string;
+    error?: string;
+  }>;
+}
+

@@ -13,15 +13,24 @@ import {
   STAFF_ROLES,
 } from './rbac.js';
 import {
+  AnalyzeYouTubePlaylistSchema,
   AuditLogSchema,
   BACKUP_COLLECTIONS,
   BackupPayloadSchema,
   DeleteUserSchema,
+  FetchYouTubePlaylistSchema,
   GrantAdminSchema,
   RevokeAdminSchema,
   UpdateUserStatusSchema,
 } from './validators.js';
 import { createApiRateLimiter, createSensitiveRateLimiter } from './rateLimit.js';
+import {
+  fetchYouTubePlaylistBatch,
+  fetchYouTubePlaylistDetails,
+  redactSecretsFromText,
+  YouTubePlaylistError,
+} from './youtubePlaylistService.js';
+import { organizePlaylistWithAi } from './aiPlaylistOrganizer.js';
 
 function serializeFirestoreValue(val) {
   if (val instanceof Timestamp) {
@@ -170,6 +179,18 @@ export function createAdminApp({ config, firebaseServices }) {
         return res.status(403).json({
           error: 'INSUFFICIENT_PERMISSION',
           message: `لا تملك الصلاحية المطلوبة: ${permission}`,
+        });
+      }
+      next();
+    };
+  }
+
+  function requireAnyPerm(permissions) {
+    return (req, res, next) => {
+      if (!permissions.some((permission) => hasPermission(req.staff, permission))) {
+        return res.status(403).json({
+          error: 'INSUFFICIENT_PERMISSION',
+          message: 'لا تملك صلاحية إدارة الدروس أو محتوى الفيديوهات لتنفيذ هذا الإجراء.',
         });
       }
       next();
@@ -860,6 +881,127 @@ export function createAdminApp({ config, firebaseServices }) {
       });
 
       res.json({ ok: true, restoredCount });
+    }
+  );
+
+  app.get(
+    '/api/youtube/status',
+    verifyStaff,
+    requireAnyPerm([PERMISSIONS.MANAGE_LESSONS, PERMISSIONS.MANAGE_BLOCKS]),
+    (_req, res) => {
+      res.json({
+        ok: true,
+        youtubeConfigured: Boolean(config.youtubeApiKey),
+        geminiConfigured: Boolean(config.geminiApiKey),
+        geminiModel: config.geminiModel,
+        maxPlaylistPages: config.youtubeMaxPlaylistPages,
+        maxVideos: config.youtubeMaxVideos,
+      });
+    }
+  );
+
+  app.post(
+    '/api/youtube/playlist/fetch',
+    sensitiveLimiter,
+    verifyStaff,
+    requireAnyPerm([PERMISSIONS.MANAGE_LESSONS, PERMISSIONS.MANAGE_BLOCKS]),
+    async (req, res) => {
+      const parsed = FetchYouTubePlaylistSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: 'INVALID_PLAYLIST_URL',
+          message: parsed.error.issues[0]?.message || 'رابط قائمة التشغيل غير صالح.',
+          details: parsed.error.flatten(),
+        });
+      }
+
+      try {
+        const useBatch = Boolean(parsed.data.batchMode || parsed.data.pageToken);
+        const result = useBatch
+          ? await fetchYouTubePlaylistBatch({
+              playlistUrl: parsed.data.playlistUrl,
+              apiKey: config.youtubeApiKey,
+              pageToken: parsed.data.pageToken,
+              batchSize: parsed.data.batchSize,
+              includePlaylistMeta: parsed.data.includePlaylistMeta,
+              positionOffset: parsed.data.positionOffset,
+            })
+          : await fetchYouTubePlaylistDetails({
+              playlistUrl: parsed.data.playlistUrl,
+              apiKey: config.youtubeApiKey,
+              maxPages: config.youtubeMaxPlaylistPages,
+              maxVideos: config.youtubeMaxVideos,
+            });
+
+        await writeAudit({
+          actorUid: req.staff.uid,
+          actorEmail: req.staff.email,
+          actorRole: req.staff.role,
+          action: 'FETCH_YOUTUBE_PLAYLIST',
+          entityType: 'YouTubePlaylist',
+          entityId: result.playlist.id,
+          summary: useBatch
+            ? `جلب دفعة من قائمة "${result.playlist.title}" (${result.stats.total} فيديو، صالح: ${result.stats.playable})`
+            : `جلب قائمة "${result.playlist.title}" (${result.stats.total} فيديو، صالح للعرض: ${result.stats.playable})`,
+        });
+
+        return res.json(result);
+      } catch (err) {
+        if (err instanceof YouTubePlaylistError) {
+          return res.status(err.status).json({
+            error: err.code,
+            message: redactSecretsFromText(err.message),
+          });
+        }
+        console.error('YouTube playlist fetch error:', redactSecretsFromText(err?.message || err));
+        return res.status(502).json({
+          error: 'YOUTUBE_FETCH_FAILED',
+          message: 'تعذر جلب قائمة التشغيل من YouTube حالياً. أعد المحاولة بعد قليل.',
+        });
+      }
+    }
+  );
+
+  app.post(
+    '/api/youtube/playlist/analyze',
+    sensitiveLimiter,
+    verifyStaff,
+    requireAnyPerm([PERMISSIONS.MANAGE_LESSONS, PERMISSIONS.MANAGE_BLOCKS]),
+    async (req, res) => {
+      const parsed = AnalyzeYouTubePlaylistSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: 'VALIDATION_ERROR',
+          message: parsed.error.issues[0]?.message || 'بيانات التحليل غير صالحة.',
+          details: parsed.error.flatten(),
+        });
+      }
+
+      try {
+        const result = await organizePlaylistWithAi({
+          ...parsed.data,
+          apiKey: config.geminiApiKey,
+          model: config.geminiModel,
+        });
+
+        await writeAudit({
+          actorUid: req.staff.uid,
+          actorEmail: req.staff.email,
+          actorRole: req.staff.role,
+          action: 'ANALYZE_YOUTUBE_PLAYLIST',
+          entityType: 'YouTubePlaylist',
+          entityId: '',
+          summary: `تحليل ${result.summary.totalAnalyzed} فيديو (${result.analysisSource}) • تكرارات: ${result.summary.duplicatesCount}`,
+        });
+
+        return res.json(result);
+      } catch (err) {
+        console.error('AI playlist analyze error:', redactSecretsFromText(err?.message || err));
+        return res.status(500).json({
+          error: 'AI_ANALYZE_FAILED',
+          message: 'تعذر إتمام تحليل قائمة التشغيل بالذكاء الاصطناعي.',
+        });
+      }
     }
   );
 

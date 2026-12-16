@@ -22,3 +22,6 @@ admin-portal/dist
 admin-portal/.env
 admin-portal/.env.local
 admin-portal/server/.env
+admin-portal/.dev.vars
+admin-portal/.wrangler
+cloudflare-worker/.wrangler

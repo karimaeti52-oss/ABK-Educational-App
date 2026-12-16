@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   HardDrive,
+  ListVideo,
   Play,
   Plus,
   RefreshCw,
@@ -263,15 +264,26 @@ export function LessonsSection({
         onToggleDeleted={() => setShowDeleted((v) => !v)}
         action={
           canEdit && (
-            <button
-              type="button"
-              onClick={startCreate}
-              disabled={activeSubjects.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
-            >
-              <Plus className="h-4 w-4" />
-              إضافة درس جديد
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('youtube_importer')}
+                disabled={activeSubjects.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100 disabled:opacity-40"
+              >
+                <ListVideo className="h-4 w-4" />
+                استيراد قائمة يوتيوب
+              </button>
+              <button
+                type="button"
+                onClick={startCreate}
+                disabled={activeSubjects.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" />
+                إضافة درس جديد
+              </button>
+            </div>
           )
         }
       />
@@ -902,13 +914,23 @@ export function VideosOverviewSection({
         title="إدارة الفيديوهات التعليمية"
         subtitle="استعراض ومعاينة موحدة لفيديوهات Backblaze B2 / Cloudflare R2 (MP4/WebM) وروابط YouTube داخل الشروحات والدروس."
         action={
-          <button
-            type="button"
-            onClick={() => onNavigate('explanations')}
-            className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white"
-          >
-            إضافة فيديو داخل شرح أستاذ
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('youtube_importer')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100"
+            >
+              <ListVideo className="h-4 w-4" />
+              استيراد قائمة تشغيل يوتيوب
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('explanations')}
+              className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white"
+            >
+              إضافة فيديو داخل شرح أستاذ
+            </button>
+          </div>
         }
       />
 

@@ -72,3 +72,75 @@ export function validateSafeMediaUrl(rawUrl) {
 export function isAllowedStaffRole(role) {
   return STAFF_ROLES.includes(role);
 }
+
+export const FetchYouTubePlaylistSchema = z.object({
+  playlistUrl: z
+    .string()
+    .trim()
+    .min(5, 'يرجى لصق رابط قائمة تشغيل YouTube كاملة.')
+    .max(500, 'رابط قائمة التشغيل طويل جداً.'),
+  pageToken: z.string().trim().max(256).optional().default(''),
+  batchSize: z.number().int().min(1).max(50).optional().default(50),
+  includePlaylistMeta: z.boolean().optional(),
+  positionOffset: z.number().int().min(0).max(5000).optional().default(0),
+  batchMode: z.boolean().optional().default(false),
+});
+
+export const AnalyzeYouTubePlaylistSchema = z.object({
+  playlistTitle: z.string().trim().max(200).optional().default(''),
+  subjectName: z.string().trim().max(120).optional().default(''),
+  units: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(128),
+        title: z.string().trim().min(1).max(140),
+        sortOrder: z.number().finite().optional().default(1),
+      })
+    )
+    .max(300)
+    .optional()
+    .default([]),
+  existingLessons: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(128),
+        title: z.string().trim().min(1).max(160),
+        unitTitle: z.string().trim().max(120).optional().default(''),
+      })
+    )
+    .max(600)
+    .optional()
+    .default([]),
+  existingCatalogVideos: z
+    .array(
+      z.object({
+        id: z.string().trim().max(128).optional().default(''),
+        title: z.string().trim().max(180).optional().default(''),
+        videoId: z.string().trim().max(20).optional().default(''),
+        videoUrl: z.string().trim().max(1000).optional().default(''),
+        mediaUrl: z.string().trim().max(1000).optional().default(''),
+      })
+    )
+    .max(1500)
+    .optional()
+    .default([]),
+  videos: z
+    .array(
+      z.object({
+        videoId: z.string().trim().max(20).optional().default(''),
+        watchUrl: z.string().trim().max(1000).optional().default(''),
+        originalOrder: z.number().int().min(1).max(1000),
+        title: z.string().trim().max(200).optional().default(''),
+        originalDescription: z.string().max(5000).optional().default(''),
+        channelTitle: z.string().trim().max(140).optional().default(''),
+        thumbnailUrl: z.string().trim().max(1000).optional().default(''),
+        durationLabel: z.string().trim().max(40).optional().default(''),
+        playableInApp: z.boolean().optional().default(true),
+        issueStatus: z.string().trim().max(50).optional().default('ok'),
+        issueMessageAr: z.string().trim().max(500).optional().default(''),
+      })
+    )
+    .min(1, 'يجب تمرير فيديو واحد على الأقل للتحليل.')
+    .max(500, 'الحد الأقصى للتحليل في المرة الواحدة هو 500 فيديو.'),
+});
+

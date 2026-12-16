@@ -46,6 +46,7 @@ import {
   TeachersSection,
 } from './sections/TeachersAndExplanationsSection';
 import { AdminsRbacSection, StudentsSection } from './sections/UsersAndAdminsSection';
+import { YouTubePlaylistImporterSection } from './sections/YouTubePlaylistImporterSection';
 import type {
   AdminEntry,
   Announcement,
@@ -606,6 +607,8 @@ export default function App() {
         );
       case 'videos':
         return <VideosOverviewSection store={store} onNavigate={setActiveSection} />;
+      case 'youtube_importer':
+        return <YouTubePlaylistImporterSection store={store} staff={staff!} onToast={showToast} />;
       case 'materials':
         return (
           <MaterialsSection

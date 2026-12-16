@@ -20,5 +20,10 @@ export function loadConfig(env = process.env) {
     allowedOrigins,
     enforceAppCheck: env.ENFORCE_APP_CHECK === 'true',
     sensitiveAuthMaxAgeSeconds: Number(env.SENSITIVE_AUTH_MAX_AGE_SECONDS || 1800),
+    youtubeApiKey: (env.YOUTUBE_API_KEY || '').trim(),
+    geminiApiKey: (env.GEMINI_API_KEY || '').trim(),
+    geminiModel: (env.GEMINI_MODEL || 'gemini-2.5-flash').trim(),
+    youtubeMaxPlaylistPages: Math.max(1, Math.min(20, Number(env.YOUTUBE_MAX_PLAYLIST_PAGES || 10))),
+    youtubeMaxVideos: Math.max(1, Math.min(500, Number(env.YOUTUBE_MAX_VIDEOS || 500))),
   };
 }

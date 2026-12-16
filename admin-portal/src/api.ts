@@ -1,5 +1,13 @@
 import { firebaseAuth, getAppCheckTokenHeader } from './firebase';
-import type { AdminEntry, AuthUserRecord, StaffRole, UserAccountStatus } from './types';
+import type {
+  AdminEntry,
+  AnalyzeYouTubePlaylistResponse,
+  AuthUserRecord,
+  FetchYouTubePlaylistResponse,
+  StaffRole,
+  UserAccountStatus,
+  YouTubeImporterStatus,
+} from './types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
@@ -32,6 +40,14 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html')) {
+    throw new ApiError(
+      503,
+      'API_HTML_FALLBACK',
+      'نقطة الخدمة أعادت صفحة HTML بدلاً من JSON. تأكد من تفعيل Cloudflare Pages Functions (/functions/api/youtube/*) أو تشغيل الخادم الموثوق.'
+    );
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new ApiError(
@@ -133,3 +149,69 @@ export async function restoreBackupViaBackend(backupPayload: unknown) {
     body: JSON.stringify(backupPayload),
   });
 }
+
+export async function fetchYouTubeImporterStatusViaBackend(): Promise<YouTubeImporterStatus> {
+  return apiFetch<YouTubeImporterStatus>('/api/youtube/status');
+}
+
+export async function fetchYouTubePlaylistViaBackend(
+  input:
+    | string
+    | {
+        playlistUrl: string;
+        pageToken?: string;
+        batchSize?: number;
+        includePlaylistMeta?: boolean;
+        positionOffset?: number;
+        batchMode?: boolean;
+      }
+): Promise<FetchYouTubePlaylistResponse> {
+  const payload =
+    typeof input === 'string'
+      ? { playlistUrl: input, batchMode: true, batchSize: 50 }
+      : {
+          playlistUrl: input.playlistUrl,
+          pageToken: input.pageToken || '',
+          batchSize: input.batchSize ?? 50,
+          includePlaylistMeta: input.includePlaylistMeta,
+          positionOffset: input.positionOffset ?? 0,
+          batchMode: input.batchMode ?? true,
+        };
+  return apiFetch<FetchYouTubePlaylistResponse>('/api/youtube/playlist/fetch', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function analyzeYouTubePlaylistViaBackend(payload: {
+  playlistTitle: string;
+  subjectName: string;
+  units: Array<{ id: string; title: string; sortOrder: number }>;
+  existingLessons: Array<{ id: string; title: string; unitTitle?: string }>;
+  existingCatalogVideos: Array<{
+    id?: string;
+    title?: string;
+    videoId?: string;
+    videoUrl?: string;
+    mediaUrl?: string;
+  }>;
+  videos: Array<{
+    videoId: string;
+    watchUrl: string;
+    originalOrder: number;
+    title: string;
+    originalDescription: string;
+    channelTitle: string;
+    thumbnailUrl: string;
+    durationLabel: string;
+    playableInApp: boolean;
+    issueStatus: string;
+    issueMessageAr: string;
+  }>;
+}): Promise<AnalyzeYouTubePlaylistResponse> {
+  return apiFetch<AnalyzeYouTubePlaylistResponse>('/api/youtube/playlist/analyze', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
