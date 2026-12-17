@@ -1,0 +1,263 @@
+name: Deploy Cloudflare Worker (Backblaze B2 Media Proxy)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare-worker/**'
+      - '.github/workflows/deploy-cloudflare-worker.yml'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'اختر verify_only للفحص والاختبار فقط، أو deploy_worker للنشر الفعلي إلى abk-educational-app'
+        required: true
+        type: choice
+        default: verify_only
+        options:
+          - verify_only
+          - deploy_worker
+
+permissions:
+  contents: read
+
+env:
+  TARGET_WORKER_NAME: abk-educational-app
+  TARGET_WORKER_URL: https://abk-educational-app.karimaeti07.workers.dev
+
+jobs:
+  verify-worker:
+    name: Verify Worker Security, B2 Config & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Audit cloudflare-worker/wrangler.toml, B2 config & zero secrets
+        run: |
+          set -euo pipefail
+
+          test -f cloudflare-worker/src/index.js
+          test -f cloudflare-worker/src/b2S3Client.js
+          test -f cloudflare-worker/wrangler.toml
+
+          if grep -rnE "karimaeti07@gmail\.com|BOOTSTRAPPED_ADMIN_EMAIL|BEGIN PRIVATE KEY" cloudflare-worker/; then
+            echo "::error::Sensitive personal email or private key literal detected inside cloudflare-worker/!"
+            exit 1
+          fi
+
+          if grep -rnE "process\.env|node:crypto|require\(" cloudflare-worker/src/; then
+            echo "::error::Node-only APIs (process.env, node:crypto, require) are prohibited inside cloudflare-worker/src/!"
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import pathlib, sys, tomllib
+
+          toml_text = pathlib.Path("cloudflare-worker/wrangler.toml").read_text(encoding="utf-8")
+          cfg = tomllib.loads(toml_text)
+          vars_cfg = cfg.get("vars") or {}
+
+          assert cfg.get("main") == "src/index.js", f"Unexpected main entrypoint: {cfg.get('main')}"
+          assert "r2_buckets" not in cfg, "r2_buckets must remain disabled/commented in B2-primary wrangler.toml"
+          assert vars_cfg.get("READ_ACCESS_MODE") == "authenticated", "READ_ACCESS_MODE must remain authenticated"
+          assert vars_cfg.get("B2_ENABLED") == "true", f"Expected B2_ENABLED='true', got {vars_cfg.get('B2_ENABLED')}"
+          assert vars_cfg.get("B2_BUCKET_NAME") == "midad-edu-media-2026", f"Unexpected B2_BUCKET_NAME: {vars_cfg.get('B2_BUCKET_NAME')}"
+          assert vars_cfg.get("B2_ENDPOINT") == "https://s3.us-east-005.backblazeb2.com", f"Unexpected B2_ENDPOINT: {vars_cfg.get('B2_ENDPOINT')}"
+          assert vars_cfg.get("B2_REGION") == "us-east-005", f"Unexpected B2_REGION: {vars_cfg.get('B2_REGION')}"
+          for forbidden_secret in ("B2_KEY_ID", "B2_APPLICATION_KEY"):
+              assert forbidden_secret not in vars_cfg, f"{forbidden_secret} must NEVER be placed in wrangler.toml [vars]!"
+          print(
+              f"Verified wrangler.toml (template name={cfg.get('name')}, main={cfg.get('main')}, "
+              f"bucket={vars_cfg.get('B2_BUCKET_NAME')}, region={vars_cfg.get('B2_REGION')})."
+          )
+          PY
+
+      - name: Run Cloudflare Worker Unit & SigV4 Tests
+        working-directory: cloudflare-worker
+        run: node --test tests/worker.test.js
+
+  deploy-cloudflare-worker:
+    name: Deploy cloudflare-worker to Existing abk-educational-app
+    needs: verify-worker
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'karimaeti52-oss/ABK-Educational-App' &&
+      github.actor == github.repository_owner &&
+      github.repository_owner == 'karimaeti52-oss' &&
+      inputs.action == 'deploy_worker'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Cloudflare Secrets & Verify Existing Worker (No-Create Guard)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${CF_TOKEN:-}" ] || [ -z "${CF_ACCOUNT_ID:-}" ]; then
+            {
+              echo "### مطلوب إعداد أسرار Cloudflare لنشر Worker"
+              echo "- الهدف: العامل الحالي \`${TARGET_WORKER_NAME}\` (دون إنشاء Worker جديد)"
+              echo "- تأكد من وجود الأسرار التالية في **GitHub → Settings → Secrets and variables → Actions → Repository secrets**:"
+              echo "  - \`CLOUDFLARE_API_TOKEN\` (موجود مسبقاً — يجب أن يتضمن صلاحية **Account → Workers Scripts → Edit** بالإضافة لصلاحية Pages، أو استخدم سراً منفصلاً \`CLOUDFLARE_WORKERS_API_TOKEN\` بصلاحية Workers Scripts Edit)"
+              echo "  - \`CLOUDFLARE_ACCOUNT_ID\` (معرف حساب Cloudflare المكون من 32 خانة hex)"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing CLOUDFLARE_API_TOKEN (or CLOUDFLARE_WORKERS_API_TOKEN) or CLOUDFLARE_ACCOUNT_ID in GitHub Secrets."
+            exit 1
+          fi
+
+          CLEAN_ACCOUNT_ID=$(printf '%s' "$CF_ACCOUNT_ID" | tr -d '[:space:]')
+          CLEAN_API_TOKEN=$(printf '%s' "$CF_TOKEN" | tr -d '\r\n')
+          if [ "$CF_ACCOUNT_ID" != "$CLEAN_ACCOUNT_ID" ] || [ "$CF_TOKEN" != "$CLEAN_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID أو Cloudflare API Token يحتوي على مسافات أو أسطر زائدة."
+            exit 1
+          fi
+          if ! printf '%s' "$CLEAN_ACCOUNT_ID" | grep -Eq '^[a-fA-F0-9]{32}$'; then
+            echo "::error::تنسيق CLOUDFLARE_ACCOUNT_ID غير صالح (يجب أن يكون 32 خانة hex)."
+            exit 1
+          fi
+
+          # Verify target Worker ALREADY EXISTS (refuse to create a new Worker if missing)
+          WORKER_CHECK_OUT="${RUNNER_TEMP}/cf-worker-check.json"
+          WORKER_HTTP=$(curl -sS -o "$WORKER_CHECK_OUT" -w "%{http_code}" \
+            -H "Authorization: Bearer ${CLEAN_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLEAN_ACCOUNT_ID}/workers/scripts/${TARGET_WORKER_NAME}" || echo "000")
+
+          if [ "$WORKER_HTTP" = "404" ]; then
+            echo "::error::Cloudflare Worker '${TARGET_WORKER_NAME}' was not found (HTTP 404). Refusing to create a new Worker."
+            rm -f "$WORKER_CHECK_OUT"
+            exit 1
+          elif [ "$WORKER_HTTP" = "401" ] || [ "$WORKER_HTTP" = "403" ]; then
+            {
+              echo "### رفضت Cloudflare API التحقق من Worker \`${TARGET_WORKER_NAME}\` (HTTP ${WORKER_HTTP})"
+              echo "- تأكد أن التوكن المخزن في \`CLOUDFLARE_API_TOKEN\` (أو \`CLOUDFLARE_WORKERS_API_TOKEN\`) يملك صلاحية:"
+              echo "  - **Account → Workers Scripts → Edit**"
+              echo "  - (ويُفضّل أيضاً **Account → Account Settings → Read**)"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Cloudflare API token lacks Workers Scripts Edit permission for '${TARGET_WORKER_NAME}' (HTTP ${WORKER_HTTP})."
+            rm -f "$WORKER_CHECK_OUT"
+            exit 1
+          elif [ "$WORKER_HTTP" != "200" ]; then
+            echo "::error::تعذر التحقق من وجود Cloudflare Worker '${TARGET_WORKER_NAME}' (HTTP ${WORKER_HTTP})."
+            rm -f "$WORKER_CHECK_OUT"
+            exit 1
+          fi
+          rm -f "$WORKER_CHECK_OUT"
+
+          # Read-only check of existing secret names bound on the Worker (names only, values are never returned by CF API)
+          SECRETS_CHECK_OUT="${RUNNER_TEMP}/cf-worker-secrets.json"
+          SECRETS_HTTP=$(curl -sS -o "$SECRETS_CHECK_OUT" -w "%{http_code}" \
+            -H "Authorization: Bearer ${CLEAN_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLEAN_ACCOUNT_ID}/workers/scripts/${TARGET_WORKER_NAME}/secrets" || echo "000")
+          if [ "$SECRETS_HTTP" = "200" ]; then
+            python3 - <<'PY' "$SECRETS_CHECK_OUT"
+          import json, sys
+          data = json.load(open(sys.argv[1], "r", encoding="utf-8"))
+          names = {str(item.get("name", "")) for item in (data.get("result") or [])}
+          missing = [req for req in ("B2_KEY_ID", "B2_APPLICATION_KEY") if req not in names]
+          if missing:
+              print(f"::error::Target Worker is missing required B2 secrets: {', '.join(missing)}", file=sys.stderr)
+              sys.exit(1)
+          print("Verified existing Worker already binds required B2_KEY_ID and B2_APPLICATION_KEY secrets.")
+          PY
+          fi
+          rm -f "$SECRETS_CHECK_OUT"
+
+      - name: Prepare ephemeral deployment wrangler config for abk-educational-app
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re, sys, tomllib
+
+          src_path = pathlib.Path("cloudflare-worker/wrangler.toml")
+          dest_path = pathlib.Path("cloudflare-worker/.wrangler.deploy.toml")
+          raw = src_path.read_text(encoding="utf-8")
+
+          updated, count = re.subn(
+              r'^name\s*=\s*"[^"]+"',
+              'name = "abk-educational-app"',
+              raw,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          if count != 1:
+              print("::error::Failed to rewrite Worker name in cloudflare-worker/wrangler.toml", file=sys.stderr)
+              sys.exit(1)
+
+          parsed = tomllib.loads(updated)
+          vars_cfg = parsed.get("vars") or {}
+          assert parsed.get("name") == "abk-educational-app"
+          assert parsed.get("main") == "src/index.js"
+          assert "r2_buckets" not in parsed
+          assert vars_cfg.get("B2_ENABLED") == "true"
+          assert vars_cfg.get("B2_BUCKET_NAME") == "midad-edu-media-2026"
+          assert vars_cfg.get("B2_ENDPOINT") == "https://s3.us-east-005.backblazeb2.com"
+          assert vars_cfg.get("B2_REGION") == "us-east-005"
+
+          dest_path.write_text(updated, encoding="utf-8")
+          print("Generated temporary cloudflare-worker/.wrangler.deploy.toml targeting abk-educational-app (preserving wrangler.toml for Pages separation guard).")
+          PY
+
+      - name: Deploy cloudflare-worker to abk-educational-app (keep existing secrets/vars)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare-worker
+          wranglerVersion: 3.99.0
+          command: deploy --config .wrangler.deploy.toml --keep-vars
+
+      - name: Clean up temporary deployment config
+        if: always()
+        run: rm -f cloudflare-worker/.wrangler.deploy.toml
+
+      - name: Verify live /health endpoint after deploy (No Hello world)
+        run: |
+          set -euo pipefail
+          HEALTH_OUT="${RUNNER_TEMP}/worker-health.json"
+          OK=0
+          for attempt in 1 2 3; do
+            HTTP_CODE=$(curl -sS -o "$HEALTH_OUT" -w "%{http_code}" "${TARGET_WORKER_URL}/health" || echo "000")
+            if [ "$HTTP_CODE" = "200" ] && python3 - <<'PY' "$HEALTH_OUT"
+          import json, pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").strip()
+          if "hello world" in raw.lower():
+              sys.exit(1)
+          data = json.loads(raw)
+          if data.get("ok") is not True or data.get("service") != "midad-r2-worker":
+              sys.exit(1)
+          if data.get("primaryProvider") != "b2":
+              sys.exit(1)
+          if not (data.get("b2ConfigStatus") or {}).get("valid"):
+              sys.exit(1)
+          print(f"Verified live Worker /health: service={data.get('service')}, primaryProvider={data.get('primaryProvider')}, region={(data.get('b2ConfigStatus') or {}).get('region')}")
+          PY
+            then
+              OK=1
+              break
+            fi
+            sleep 3
+          done
+          rm -f "$HEALTH_OUT"
+          if [ "$OK" -ne 1 ]; then
+            echo "::error::Post-deploy check on ${TARGET_WORKER_URL}/health did not return valid Backblaze B2 midad-r2-worker health JSON."
+            exit 1
+          fi
+
+      - name: Publish Cloudflare Worker Arabic Summary
+        run: |
+          {
+            echo "## تم نشر Cloudflare Worker (Backblaze B2) بنجاح"
+            echo "- **العامل المستهدف:** \`${TARGET_WORKER_NAME}\` (\`${TARGET_WORKER_URL}\`)"
+            echo "- **ملف الإعداد المصدر:** \`cloudflare-worker/wrangler.toml\` (تم توجيه الاسم مؤقتاً وقت النشر إلى \`${TARGET_WORKER_NAME}\` مع \`--keep-vars\`)"
+            echo "- **نطاق النشر:** مجلد \`cloudflare-worker\` فقط (لم يتم المساس بلوحة الإدارة أو \`firestore.rules\` أو بناء APK)"
+          } >> "$GITHUB_STEP_SUMMARY"
