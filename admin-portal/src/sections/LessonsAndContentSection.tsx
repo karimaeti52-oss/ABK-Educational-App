@@ -104,7 +104,7 @@ export function LessonsSection({
   const [videoUrl, setVideoUrl] = useState('');
   const [videoSourceType, setVideoSourceType] = useState<VideoSourceType>('MP4');
   const [r2ObjectKey, setR2ObjectKey] = useState('');
-  const [storageProvider, setStorageProvider] = useState<StorageProviderId>('b2');
+  const [storageProvider, setStorageProvider] = useState<StorageProviderId>('r2');
   const [sizeBytes, setSizeBytes] = useState<number | undefined>(undefined);
   const [uploadedVideoMeta, setUploadedVideoMeta] = useState<R2UploadResult | null>(null);
   const [thumbnailUrl, setThumbnailUrl] = useState('');
@@ -136,7 +136,7 @@ export function LessonsSection({
     setVideoUrl('');
     setVideoSourceType('MP4');
     setR2ObjectKey('');
-    setStorageProvider('b2');
+    setStorageProvider('r2');
     setSizeBytes(undefined);
     setUploadedVideoMeta(null);
     setThumbnailUrl('');
@@ -395,7 +395,7 @@ export function LessonsSection({
               }
               if (!url.trim()) {
                 setR2ObjectKey('');
-                setStorageProvider('b2');
+                setStorageProvider('r2');
                 setSizeBytes(undefined);
                 setUploadedVideoMeta(null);
               }
@@ -606,7 +606,7 @@ export function MaterialsSection({
   const [description, setDescription] = useState('');
   const [fileUrl, setFileUrl] = useState('');
   const [r2ObjectKey, setR2ObjectKey] = useState('');
-  const [storageProvider, setStorageProvider] = useState<StorageProviderId>('b2');
+  const [storageProvider, setStorageProvider] = useState<StorageProviderId>('r2');
   const [sizeBytes, setSizeBytes] = useState<number | undefined>(undefined);
   const [uploadedPdfMeta, setUploadedPdfMeta] = useState<R2UploadResult | null>(null);
   const [coverUrl, setCoverUrl] = useState('');
@@ -628,7 +628,7 @@ export function MaterialsSection({
     setDescription('');
     setFileUrl('');
     setR2ObjectKey('');
-    setStorageProvider('b2');
+    setStorageProvider('r2');
     setSizeBytes(undefined);
     setUploadedPdfMeta(null);
     setCoverUrl('');
@@ -805,13 +805,13 @@ export function MaterialsSection({
           )}
 
           <AssetUrlOrUploadInput
-            label="ملف PDF / المرفق (ارفع مباشرة إلى Backblaze B2 أو الصق رابط HTTPS) *"
+            label="ملف PDF / المرفق (ارفع مباشرة إلى Cloudflare R2 أو الصق رابط HTTPS) *"
             value={fileUrl}
             onChange={(url) => {
               setFileUrl(url);
               if (!url.trim()) {
                 setR2ObjectKey('');
-                setStorageProvider('b2');
+                setStorageProvider('r2');
                 setSizeBytes(undefined);
                 setUploadedPdfMeta(null);
               }

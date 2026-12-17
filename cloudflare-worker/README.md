@@ -1,26 +1,28 @@
 # Midad Media Worker (`cloudflare-worker`)
 
-Worker وسيط آمن لربط تطبيق **مداد التعليمية** ولوحة الإدارة بـ **Cloudflare R2** (و**Backblaze B2** عند تجهيزه والتحقق الفعلي منه)، مع حماية ملفات الطلاب عبر Firebase ID Token.
+Worker وسيط آمن لربط تطبيق **مداد التعليمية** ولوحة الإدارة بـ **Backblaze B2 (S3-compatible API)** كمزوّد التخزين الأساسي (مع دعم اختياري للمسارات القديمة `/files/*` على R2 عند توفره)، وحماية ملفات الطلاب عبر Firebase ID Token وتوقيع AWS Signature Version 4 (WebCrypto).
+
+## نقطة الدخول وسبب رسالة `Hello world` سابقاً
+- نقطة الدخول الفعلية المحددة في `cloudflare-worker/wrangler.toml` هي `src/index.js` (وليس أي قالب افتراضي).
+- ظهور `"Hello world"` على رابط Worker المنشور يحدث فقط عندما يكون Worker على Cloudflare ما يزال يستخدم القالب الافتراضي الابتدائي قبل نشر `cloudflare-worker/src/index.js` إليه.
 
 ## المزايا المنفذة
-- **حماية ملفات الطلاب افتراضياً (`READ_ACCESS_MODE = "authenticated"`)**:
-  - تتطلب قراءة الدروس والملفات رمز `Authorization: Bearer <Firebase ID Token>` صالحاً مع التحقق من عدم حظر أو إيقاف حساب الطالب (`fail-closed` عند تعذر الاتصال بـ Firestore).
-  - يُسمح بالقراءة غير المصادق عليها **فقط** للعناصر المرفوعة ببيان وصفي صريح `accessLevel = "public"` (مثل شعار المنصة والبانر الترحيبي في `branding`).
-  - تم منع تمرير التوكن في رابط URL (`?token=`).
-- **إدارة الصلاحيات بدون بريد مشرف ثابت في المستودع**:
-  - يعتمد Worker على Custom Claim (`abkRole`) ومجموعة `/admins/{uid}` في Firestore، ويمكن إضافة `SUPER_ADMIN_EMAIL` اختيارياً كـ Wrangler Secret فقط.
-- **رفع مجزأ قابل للاستئناف (Multipart 5 MB) + بث Range 206**:
-  - مسارات القراءة: `/files/*` لـ Cloudflare R2، و`/b2/files/*` لـ Backblaze B2 (عبر AWS SigV4 S3 API).
-  - مسارات الإدارة والرفع: `/quota` و`/providers/status` و`/upload` و`/multipart/{init,part,complete,abort}` و`/object` مع معامل `provider` (`r2` أو `b2`) و`accessLevel` (`private` أو `public`).
+- **ربط Backblaze B2 عبر S3 API + AWS SigV4 (WebCrypto)**:
+  - توقيع كل طلبات S3 (`ListObjectsV2`, `PutObject`, `GetObject`, `HeadObject`, `DeleteObject`, `CreateMultipartUpload`, `UploadPart`, `CompleteMultipartUpload`, `AbortMultipartUpload`) وروابط القراءة المؤقتة (`Presigned GET URL`) بترميز RFC 3986 صارم ومتوافق تماماً مع بيئة Cloudflare Workers.
+  - الإبقاء على Bucket الخاص (`midad-edu-media-2026`) **Private** بالكامل، وتقييد القراءة بالطلاب/المشرفين المصادقين عبر Firebase ID Token مع فحص الحظر (`fail-closed`).
+  - السماح بالقراءة العامة **فقط** لملفات الهوية المرفوعة صراحةً بـ `accessLevel = "public"` (مثل شعار المنصة في `branding`).
+- **مسارات Worker**:
+  - فحص الجاهزية والحصة: `/health`، `/quota`، `/providers/status`
+  - الرفع المباشر والمجزأ القابل للاستئناف: `/upload`، `/multipart/init`، `/multipart/part`، `/multipart/complete`، `/multipart/abort`
+  - القراءة والبث الجزئي (Range 206) والروابط المؤقتة: `/b2/files/*`، `/b2/signed-url`، `/signed-url`، و`/files/*` (للتوافق الخلفي).
 
-## توزيع السعة التخزينية (20 GB مستهدفة فقط عند تفعيل المزودين والتحقق منهما)
-- **Cloudflare R2**: حد فعلي مستقل **10 GB** (`DEFAULT_R2_LIMIT_GB = "10"`).
-- **Backblaze B2**: حصة مخططة **10 GB** (`DEFAULT_B2_LIMIT_GB = "10"`) ومُعطّل افتراضياً (`B2_ENABLED = "false"`).
-- لا تُحتسب الـ **20 GB** إلا بعد ربط R2 وB2 والتحقق الفعلي من كليهما عبر فحص حي؛ وقبل تفعيل B2 تبقى السعة المتاحة الفعلية **10 GB لـ R2 فقط**.
-- تبقى جميع ملفات R2 الحالية في أماكنها ولا تُنقل أو تُحذف تلقائياً.
+## الإعدادات والأسرار (دون أي مفاتيح في المستودع)
+- **المتغيرات غير السرية في `wrangler.toml`**:
+  - `B2_ENABLED = "true"`، `B2_BUCKET_NAME = "midad-edu-media-2026"`، `B2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"`، `B2_REGION = "us-east-005"`
+- **الأسرار في Cloudflare Worker Secrets فقط** (`B2_KEY_ID`, `B2_APPLICATION_KEY`, واختيارياً `SUPER_ADMIN_EMAIL`): لا تُكتب مطلقاً في الكود أو Git أو لوحة الإدارة.
 
-## خطوات التجهيز اليدوية (عند الاستعداد للنشر)
-1. ضبط المتغيرات السرية في Worker عبر `wrangler secret put` (دون وضعها في `wrangler.toml`):
-   - `B2_ENDPOINT`, `B2_REGION`, `B2_BUCKET_NAME`, `B2_KEY_ID`, `B2_APPLICATION_KEY` (عند تفعيل B2)
-   - `SUPER_ADMIN_EMAIL` (اختياري)
-2. التحقق محلياً عبر `node --test tests/worker.test.js` قبل أي نشر.
+## التحقق والنشر اليدوي
+1. تشغيل الاختبارات محلياً:
+   - `node --test tests/worker.test.js`
+2. نشر كود `cloudflare-worker/src/index.js` إلى Worker الفعلي الذي يحمل أسرار B2 مع الحفاظ على متغيرات لوحة Cloudflare:
+   - `npx wrangler deploy --name abk-educational-app --keep-vars`

@@ -15,6 +15,7 @@ import {
 import type {
   ImportedPlaylistDraftRow,
   Lesson,
+  PlaylistDescriptionMode,
   PlaylistSaveMode,
   UnitItem,
 } from '../types';
@@ -24,6 +25,7 @@ export function PlaylistReviewRowCard({
   index,
   totalCount,
   saveMode,
+  descriptionMode = 'KEEP_ORIGINAL',
   units,
   subjectLessons,
   disabled,
@@ -35,6 +37,7 @@ export function PlaylistReviewRowCard({
   index: number;
   totalCount: number;
   saveMode: PlaylistSaveMode;
+  descriptionMode?: PlaylistDescriptionMode;
   units: UnitItem[];
   subjectLessons: Lesson[];
   disabled: boolean;
@@ -43,6 +46,7 @@ export function PlaylistReviewRowCard({
   onUpdateRow: (patch: Partial<ImportedPlaylistDraftRow>) => void;
 }) {
   const [showOriginalDesc, setShowOriginalDesc] = useState(false);
+  const removeDescriptionForThisRow = descriptionMode === 'REMOVE_ALL' && row.selected;
 
   const isPlayable = row.playableInApp;
   const isDuplicate = row.duplicateType !== 'NONE';
@@ -289,12 +293,19 @@ export function PlaylistReviewRowCard({
             </div>
           )}
 
-          {/* Description Editing & Clear Distinction: Original vs AI Suggested */}
+          {/* Description Editing & Clear Distinction: Original vs AI Suggested vs Removal Policy */}
           <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-[11px] font-bold text-slate-700">
-                الوصف النهائي الذي سيُحفظ في التطبيق
-              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-[11px] font-bold text-slate-700">
+                  الوصف النهائي الذي سيُحفظ في التطبيق
+                </label>
+                {removeDescriptionForThisRow && (
+                  <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                    سيُحفظ بدون وصف (خيار إزالة الوصف مفعّل)
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -307,7 +318,7 @@ export function PlaylistReviewRowCard({
                 {row.suggestedDescription && (
                   <button
                     type="button"
-                    disabled={disabled || row.saveStatus === 'SAVED'}
+                    disabled={disabled || row.saveStatus === 'SAVED' || removeDescriptionForThisRow}
                     onClick={() => onUpdateRow({ finalDescription: row.suggestedDescription })}
                     className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 disabled:opacity-40"
                   >
@@ -318,7 +329,7 @@ export function PlaylistReviewRowCard({
                 {row.finalDescription !== row.originalDescription && (
                   <button
                     type="button"
-                    disabled={disabled || row.saveStatus === 'SAVED'}
+                    disabled={disabled || row.saveStatus === 'SAVED' || removeDescriptionForThisRow}
                     onClick={() => onUpdateRow({ finalDescription: row.originalDescription })}
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40"
                   >
@@ -329,15 +340,21 @@ export function PlaylistReviewRowCard({
               </div>
             </div>
 
-            <textarea
-              rows={2}
-              maxLength={1000}
-              disabled={disabled || row.saveStatus === 'SAVED'}
-              value={row.finalDescription}
-              onChange={(e) => onUpdateRow({ finalDescription: e.target.value })}
-              placeholder="اكتب أو عدّل وصف الفيديو (اختياري)..."
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-sky-400 focus:outline-none disabled:bg-slate-100"
-            />
+            {removeDescriptionForThisRow ? (
+              <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+                سيتم حفظ هذا الفيديو في مداد بدون أي وصف، مع الاحتفاظ بالعنوان والرابط والصورة المصغرة والمدة والترتيب، ودون أي تعديل على YouTube.
+              </div>
+            ) : (
+              <textarea
+                rows={2}
+                maxLength={1000}
+                disabled={disabled || row.saveStatus === 'SAVED'}
+                value={row.finalDescription}
+                onChange={(e) => onUpdateRow({ finalDescription: e.target.value })}
+                placeholder="اكتب أو عدّل وصف الفيديو (اختياري)..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-sky-400 focus:outline-none disabled:bg-slate-100"
+              />
+            )}
 
             {showOriginalDesc && (
               <div className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] text-slate-600">

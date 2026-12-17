@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   Check,
   Download,
   Info,
   Plus,
   RotateCcw,
   Save,
+  Send,
   Smartphone,
   Upload,
 } from 'lucide-react';
@@ -13,6 +15,7 @@ import {
   ApiError,
   exportFullBackupViaBackend,
   restoreBackupViaBackend,
+  sendAnnouncementPushViaBackend,
 } from '../api';
 import {
   AssetUrlOrUploadInput,
@@ -382,6 +385,9 @@ export function AnnouncementsSection({
   const [subjectId, setSubjectId] = useState('');
   const [pinned, setPinned] = useState(true);
   const [status, setStatus] = useState<PublishStatus>('PUBLISHED');
+  const [sendPushOnPublish, setSendPushOnPublish] = useState(true);
+  const [pushBusyId, setPushBusyId] = useState<string | null>(null);
+  const [pushNotice, setPushNotice] = useState<{ text: string; isError: boolean } | null>(null);
 
   const items = store.announcements.filter((a) => (showDeleted ? true : !a.deletedAt));
 
@@ -393,6 +399,7 @@ export function AnnouncementsSection({
     setSubjectId('');
     setPinned(true);
     setStatus('PUBLISHED');
+    setSendPushOnPublish(true);
     setOpenForm(true);
   }
 
@@ -404,14 +411,36 @@ export function AnnouncementsSection({
     setSubjectId(a.subjectId || '');
     setPinned(a.pinned);
     setStatus(a.status || (a.published ? 'PUBLISHED' : 'DRAFT'));
+    setSendPushOnPublish(!a.pushDispatchedAt);
     setOpenForm(true);
+  }
+
+  async function dispatchPushForAnnouncement(announcementId: string, forceResend: boolean) {
+    setPushBusyId(announcementId);
+    try {
+      const pushRes = await sendAnnouncementPushViaBackend({ announcementId, forceResend });
+      setPushNotice({ text: pushRes.message, isError: !pushRes.ok });
+      onToast(pushRes.message, !pushRes.ok);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'تعذر إرسال إشعار Push الخارجي حالياً.';
+      setPushNotice({ text: msg, isError: true });
+      onToast(msg, true);
+    } finally {
+      setPushBusyId(null);
+    }
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !body.trim()) return;
+    setPushNotice(null);
     try {
-      await upsertEntity(
+      const savedId = await upsertEntity(
         'announcements',
         editing?.id,
         {
@@ -426,9 +455,68 @@ export function AnnouncementsSection({
         title.trim()
       );
       setOpenForm(false);
-      onToast('تم نشر التنبيه بنجاح');
+      if (status === 'PUBLISHED' && sendPushOnPublish) {
+        onToast('تم حفظ الإعلان — جارٍ إرسال إشعار Push لأجهزة الطلاب...');
+        await dispatchPushForAnnouncement(savedId, Boolean(editing?.pushDispatchedAt));
+      } else {
+        onToast('تم حفظ الإعلان داخل التطبيق بنجاح');
+      }
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'فشل الحفظ', true);
+    }
+  }
+
+  async function handleTogglePublishWithPush(a: Announcement) {
+    const nextStatus: PublishStatus = a.published ? 'DRAFT' : 'PUBLISHED';
+    try {
+      await updateEntityStatus('announcements', a.id, nextStatus, staff, a.title);
+      if (nextStatus === 'PUBLISHED' && !a.pushDispatchedAt) {
+        await dispatchPushForAnnouncement(a.id, false);
+      } else {
+        onToast(nextStatus === 'PUBLISHED' ? 'تم نشر الإعلان بنجاح' : 'تم تحويل الإعلان إلى مسودة');
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'فشل تحديث حالة الإعلان', true);
+    }
+  }
+
+  function renderPushBadge(a: Announcement) {
+    if (!a.published) return null;
+    switch (a.pushStatus) {
+      case 'SENT':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+            <Bell className="h-3 w-3" />
+            Push مُرسل ({a.pushSentCount ?? 1})
+          </span>
+        );
+      case 'PARTIAL':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+            <Bell className="h-3 w-3" />
+            Push جزئي ({a.pushSentCount ?? 0} نجاح / {a.pushFailedCount ?? 0} فشل)
+          </span>
+        );
+      case 'NOT_CONFIGURED':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+            <Bell className="h-3 w-3" />
+            Push غير مهيأ في Secrets
+          </span>
+        );
+      case 'FAILED':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+            <Bell className="h-3 w-3" />
+            فشل إرسال Push
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            لم يُرسل كـ Push خارجي بعد
+          </span>
+        );
     }
   }
 
@@ -436,7 +524,7 @@ export function AnnouncementsSection({
     <div>
       <SectionHeader
         title="إدارة التنبيهات والإعلانات"
-        subtitle="أرسل تنبيهات فورية ومجانية تظهر داخل التطبيق للطلاب."
+        subtitle="أرسل تنبيهات فورية ومجانية تظهر داخل التطبيق وتصل كإشعار Push لأجهزة الطلاب عبر FCM."
         showDeleted={showDeleted}
         onToggleDeleted={() => setShowDeleted((v) => !v)}
         action={
@@ -448,6 +536,18 @@ export function AnnouncementsSection({
           )
         }
       />
+
+      {pushNotice && (
+        <div
+          className={`mb-4 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+            pushNotice.isError
+              ? 'border-amber-200 bg-amber-50 text-amber-900'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {pushNotice.text}
+        </div>
+      )}
 
       {openForm && (
         <form onSubmit={handleSave} className="mb-6 space-y-4 rounded-2xl border border-sky-200 bg-white p-5">
@@ -470,9 +570,24 @@ export function AnnouncementsSection({
               <textarea required rows={3} value={body} onChange={(e) => setBody(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             </div>
             <StatusSelector value={status} onChange={setStatus} />
-            <div className="flex items-center gap-2 pt-5">
-              <input type="checkbox" id="pin_ann" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
-              <label htmlFor="pin_ann" className="text-sm font-semibold text-slate-700">تثبيت في الصفحة الرئيسية</label>
+            <div className="space-y-2 pt-3">
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="pin_ann" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+                <label htmlFor="pin_ann" className="text-sm font-semibold text-slate-700">تثبيت في الصفحة الرئيسية</label>
+              </div>
+              {status === 'PUBLISHED' && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="push_ann"
+                    checked={sendPushOnPublish}
+                    onChange={(e) => setSendPushOnPublish(e.target.checked)}
+                  />
+                  <label htmlFor="push_ann" className="text-xs font-bold text-sky-800">
+                    إرسال إشعار Push فوري لأجهزة الطلاب (حتى لو كان التطبيق مغلقاً)
+                  </label>
+                </div>
+              )}
             </div>
           </div>
           <div className="flex justify-end gap-2">
@@ -493,20 +608,41 @@ export function AnnouncementsSection({
                   <span className="font-bold text-[#0F294A]">{a.title}</span>
                   <StatusBadge status={a.status} published={a.published} deletedAt={a.deletedAt} />
                   {a.pinned && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">مثبت</span>}
+                  {renderPushBadge(a)}
                 </div>
                 <p className="mt-1 text-xs text-slate-600">{a.body}</p>
+                {a.pushError && a.pushStatus && a.pushStatus !== 'SENT' && (
+                  <p className="mt-1 text-[11px] font-medium text-amber-800">{a.pushError}</p>
+                )}
               </div>
-              <RowActionButtons
-                published={a.published}
-                deletedAt={a.deletedAt}
-                canEdit={canEdit}
-                canHardDelete={canHardDelete}
-                onTogglePublish={() => updateEntityStatus('announcements', a.id, a.published ? 'DRAFT' : 'PUBLISHED', staff, a.title)}
-                onEdit={() => startEdit(a)}
-                onSoftDelete={() => softDeleteEntity('announcements', a.id, staff, a.title)}
-                onRestore={() => restoreEntity('announcements', a.id, staff, a.title)}
-                onHardDelete={() => hardDeleteEntity('announcements', a.id, staff, a.title)}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                {canEdit && a.published && !a.deletedAt && (
+                  <button
+                    type="button"
+                    disabled={pushBusyId === a.id}
+                    onClick={() => void dispatchPushForAnnouncement(a.id, Boolean(a.pushDispatchedAt))}
+                    className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {pushBusyId === a.id
+                      ? 'جارٍ الإرسال...'
+                      : a.pushDispatchedAt
+                        ? 'إعادة إرسال Push'
+                        : 'إرسال Push الآن'}
+                  </button>
+                )}
+                <RowActionButtons
+                  published={a.published}
+                  deletedAt={a.deletedAt}
+                  canEdit={canEdit}
+                  canHardDelete={canHardDelete}
+                  onTogglePublish={() => void handleTogglePublishWithPush(a)}
+                  onEdit={() => startEdit(a)}
+                  onSoftDelete={() => softDeleteEntity('announcements', a.id, staff, a.title)}
+                  onRestore={() => restoreEntity('announcements', a.id, staff, a.title)}
+                  onHardDelete={() => hardDeleteEntity('announcements', a.id, staff, a.title)}
+                />
+              </div>
             </div>
           ))}
         </div>
@@ -701,10 +837,42 @@ export function PlatformSettingsSection({
   const [checkingPreflight, setCheckingPreflight] = useState(false);
   const [saveDiagnostics, setSaveDiagnostics] = useState<PlatformConfigSavePreflightResult | null>(null);
   const [saveRuntimeError, setSaveRuntimeError] = useState<string | null>(null);
+  const lastAutoCheckedWorkerUrlRef = useRef<string>('');
 
   useEffect(() => {
     setCfg(store.platformConfig);
   }, [store.platformConfig]);
+
+  useEffect(() => {
+    const urlCheck = validateR2WorkerBaseUrlInput(cfg.r2WorkerBaseUrl);
+    if (!urlCheck.valid || liveQuota) return;
+    if (lastAutoCheckedWorkerUrlRef.current === urlCheck.normalizedUrl) return;
+    lastAutoCheckedWorkerUrlRef.current = urlCheck.normalizedUrl;
+
+    let cancelled = false;
+    setTestingR2(true);
+    void fetchR2QuotaStatus(cfg)
+      .then((q) => {
+        if (cancelled) return;
+        setLiveQuota(q);
+        if (q?.b2?.error && !q.b2.verified) {
+          setR2HealthError(true);
+          setR2HealthMsg(`فشل الاتصال الفعلي بـ Backblaze B2: ${q.b2.error}`);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setR2HealthError(true);
+        setR2HealthMsg(err instanceof Error ? err.message : 'تعذر التحقق التلقائي من خادم Storage Worker');
+      })
+      .finally(() => {
+        if (!cancelled) setTestingR2(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cfg.r2WorkerBaseUrl, liveQuota]);
 
   useEffect(() => {
     const unsub = subscribeAndroidRelease((manifest) => {
@@ -715,8 +883,9 @@ export function PlatformSettingsSection({
 
   const isSuperAdmin = staff.role === 'SUPER_ADMIN';
   const b2LiveVerified = Boolean(liveQuota?.b2?.workerConfigured && liveQuota?.b2?.verified);
-  const effectiveB2Enabled =
-    b2LiveVerified && (liveQuota?.b2?.enabled === true || Boolean(cfg.b2Enabled));
+  const effectiveB2Enabled = liveQuota
+    ? b2LiveVerified && (liveQuota.b2?.enabled === true || Boolean(cfg.b2Enabled))
+    : Boolean(cfg.b2Enabled || cfg.primaryStorageProvider === 'b2');
   const currentLimits = resolveR2StorageLimits({ ...cfg, b2Enabled: effectiveB2Enabled });
   const providerSummary = buildMultiProviderStorageSummary({
     limits: currentLimits,
@@ -728,7 +897,9 @@ export function PlatformSettingsSection({
     const urlCheck = validateR2WorkerBaseUrlInput(rawWorkerInput);
     const nextR2 = Math.max(1, Math.round(Number(cfg.r2StorageLimitGb ?? 10)));
     const nextB2 = Math.max(0, Math.round(Number(cfg.b2StorageLimitGb ?? 10)));
-    const safeB2Enabled = b2LiveVerified && (liveQuota?.b2?.enabled === true || cfg.b2Enabled === true);
+    const safeB2Enabled = liveQuota
+      ? b2LiveVerified && (liveQuota.b2?.enabled === true || cfg.b2Enabled === true)
+      : Boolean(cfg.b2Enabled === true || cfg.primaryStorageProvider === 'b2');
     const limits = resolveR2StorageLimits({
       ...cfg,
       r2StorageLimitGb: nextR2,
@@ -816,8 +987,8 @@ export function PlatformSettingsSection({
       clearCachedR2QuotaStatus();
       onToast(
         safeB2Enabled
-          ? `تم حفظ الإعدادات: Backblaze B2 الأساسي (${limits.b2StorageLimitGb} GB)${liveQuota?.r2Bound ? ` + R2 (${limits.r2StorageLimitGb} GB)` : ''}`
-          : `تم حفظ الإعدادات: السعة الفعالة حالياً ${limits.r2StorageLimitGb} GB (R2) • بانتظار أسرار Backblaze B2`
+          ? `تم حفظ الإعدادات: Backblaze B2 (${limits.b2StorageLimitGb} GB)${liveQuota?.r2Bound ? ` + Cloudflare R2 (${limits.r2StorageLimitGb} GB)` : ''}`
+          : `تم حفظ الإعدادات: Cloudflare R2 (${limits.r2StorageLimitGb} GB) هو مزود التخزين الأساسي المفعل حالياً`
       );
     } catch (err) {
       if (err instanceof PlatformConfigSaveError && err.preflight) {
@@ -843,29 +1014,35 @@ export function PlatformSettingsSection({
         setR2HealthMsg('بانتظار إدخال رابط Storage Worker يبدأ بـ https:// لإجراء التحقق الفعلي.');
       } else if (!q.verified) {
         setR2HealthError(true);
+        const detail = q.b2?.error ? ` (${q.b2.error})` : '';
         setR2HealthMsg(
-          'تحذير: تم الوصول إلى Storage Worker لكن لم يتم التحقق من Backblaze B2 أو Cloudflare R2 بعد.'
+          `تحذير: تم الوصول إلى Storage Worker لكن لم يتم التحقق من Backblaze B2 أو Cloudflare R2 بعد${detail}.`
         );
       } else {
         const b2Ready = Boolean(q.b2?.enabled && q.b2?.verified);
         const b2VerifiedOnly = Boolean(q.b2?.workerConfigured && q.b2?.verified && !q.b2?.enabled);
         const b2Used = formatBytesReadable(q.b2?.usedBytes ?? 0);
         const b2Limit = formatBytesReadable(q.b2?.allocatedLimitBytes ?? 0);
-        const b2Summary = b2Ready
-          ? `Backblaze B2 (الأساسي): مفعّل ومتحقق (${b2Used} / ${b2Limit} • ${q.b2?.fileCount ?? 0} ملف)`
-          : b2VerifiedOnly
-            ? `Backblaze B2: متصل ومختبَر (${b2Used} / ${b2Limit})`
-            : `Backblaze B2: غير مفعّل (${q.b2?.error ? `فشل الفحص: ${q.b2.error}` : 'بانتظار إضافة أسرار B2 في Cloudflare Worker'})`;
-
         const r2Used = formatBytesReadable(q.r2?.usedBytes ?? q.usedBytes);
         const r2Limit = formatBytesReadable(q.r2?.allocatedLimitBytes ?? q.totalLimitBytes);
         const r2Files = q.r2?.fileCount ?? q.fileCount;
+        const r2RoleLabel = b2Ready ? 'ثانوي' : 'الأساسي المفعل';
         const r2Summary =
           q.r2Bound && q.r2?.verified
-            ? `Cloudflare R2 (ثانوي): متحقق (${r2Used} / ${r2Limit} • ${r2Files} ملف)`
-            : 'Cloudflare R2: غير مربوط (التخزين يعمل بالكامل عبر Backblaze B2)';
+            ? `Cloudflare R2 (${r2RoleLabel}): متصل ومتحقق (${r2Used} / ${r2Limit} • ${r2Files} ملف)`
+            : b2Ready
+              ? 'Cloudflare R2: غير مربوط في Worker (اختياري — التخزين يعمل عبر Backblaze B2)'
+              : 'Cloudflare R2: غير مربوط في Worker';
 
-        setR2HealthMsg(`${b2Summary} | ${r2Summary}`);
+        const b2ReadyText = b2Ready
+          ? `Backblaze B2 (الأساسي • مفعّل ومتحقق): (${b2Used} / ${b2Limit} • ${q.b2?.fileCount ?? 0} ملف)`
+          : b2VerifiedOnly
+            ? `Backblaze B2: متصل ومختبَر (${b2Used} / ${b2Limit})`
+            : q.b2?.error
+              ? `Backblaze B2: فشل التحقق (${q.b2.error})`
+              : 'Backblaze B2: معطّل حالياً';
+
+        setR2HealthMsg(`${b2ReadyText} | ${r2Summary}`);
       }
     } catch (err) {
       setLiveQuota(null);
@@ -1037,7 +1214,7 @@ export function PlatformSettingsSection({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">حصة Backblaze B2 الأساسية (GB)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">حصة Backblaze B2 الإضافية (GB)</label>
               <input
                 type="number"
                 min={0}
@@ -1058,7 +1235,7 @@ export function PlatformSettingsSection({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">حصة Cloudflare R2 الثانوية (GB)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">حصة Cloudflare R2 الأساسية (GB)</label>
               <input
                 type="number"
                 min={1}
@@ -1100,17 +1277,21 @@ export function PlatformSettingsSection({
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold">Backblaze B2 الأساسي ({cfg.b2StorageLimitGb ?? 10} GB)</span>
+                <span className="font-bold">
+                  Backblaze B2 {effectiveB2Enabled ? 'الأساسي' : 'الإضافي'} ({cfg.b2StorageLimitGb ?? 10} GB)
+                </span>
                 <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold">
                   {providerSummary.b2.enabled
                     ? 'متصل ومفعّل فعلياً'
                     : b2LiveVerified
                       ? 'جاهز للتفعيل'
-                      : 'بانتظار الأسرار / التحقق'}
+                      : liveQuota?.b2?.error
+                        ? 'فشل التحقق في Worker'
+                        : 'معطّل / بانتظار التجهيز'}
                 </span>
               </div>
               <p className="mt-1 text-[11px] opacity-90">{providerSummary.b2.statusMessage}</p>
-              {b2LiveVerified && (
+              {(b2LiveVerified || cfg.b2Enabled === true) && (
                 <label className="mt-2 inline-flex cursor-pointer items-center gap-2 font-bold">
                   <input
                     type="checkbox"
@@ -1131,9 +1312,15 @@ export function PlatformSettingsSection({
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold">Cloudflare R2 ثانوي ({cfg.r2StorageLimitGb ?? 10} GB)</span>
+                <span className="font-bold">
+                  Cloudflare R2 {effectiveB2Enabled ? '(ثانوي / اختياري)' : 'الأساسي'} ({cfg.r2StorageLimitGb ?? 10} GB)
+                </span>
                 <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold">
-                  {providerSummary.r2.verified ? 'متصل ومتحقق فعلياً' : 'غير مربوط / ثانوي'}
+                  {providerSummary.r2.verified
+                    ? 'متصل ومتحقق فعلياً'
+                    : effectiveB2Enabled
+                      ? 'غير مربوط (اختياري)'
+                      : 'بانتظار ربط MEDIA_BUCKET في Worker'}
                 </span>
               </div>
               <p className="mt-1 text-[11px] opacity-90">{providerSummary.r2.statusMessage}</p>

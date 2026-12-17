@@ -416,13 +416,18 @@ service cloud.firestore {
 
     function isValidAnnouncement(data) {
       return data.keys().hasAll(['title', 'body', 'category', 'pinned', 'published', 'createdBy', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['title', 'body', 'category', 'subjectId', 'pinned', 'published', 'status', 'deletedAt', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['title', 'body', 'category', 'subjectId', 'pinned', 'published', 'status', 'deletedAt', 'pushStatus', 'pushSentCount', 'pushFailedCount', 'pushError', 'pushDispatchedAt', 'createdBy', 'createdAt', 'updatedAt']) &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
              data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
              data.category in ['NEW_LESSON', 'NEW_MATERIAL', 'GENERAL', 'URGENT'] &&
              isOptionalString(data, 'subjectId', 128) &&
              data.pinned is bool &&
              isValidStatusFields(data) &&
+             (!('pushStatus' in data) || data.pushStatus == null || (data.pushStatus is string && data.pushStatus in ['NONE', 'PENDING', 'SENT', 'PARTIAL', 'FAILED', 'NOT_CONFIGURED'])) &&
+             (!('pushSentCount' in data) || data.pushSentCount == null || (data.pushSentCount is int && data.pushSentCount >= 0 && data.pushSentCount <= 1000000)) &&
+             (!('pushFailedCount' in data) || data.pushFailedCount == null || (data.pushFailedCount is int && data.pushFailedCount >= 0 && data.pushFailedCount <= 1000000)) &&
+             isOptionalString(data, 'pushError', 500) &&
+             (!('pushDispatchedAt' in data) || data.pushDispatchedAt == null || (data.pushDispatchedAt is timestamp && data.pushDispatchedAt <= request.time)) &&
              data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
@@ -472,10 +477,24 @@ service cloud.firestore {
 
     function isValidReadAnnouncement(data, userId, announcementId) {
       return data.keys().hasAll(['userId', 'announcementId', 'createdAt']) &&
-             data.keys().hasOnly(['userId', 'announcementId', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'announcementId', 'isRead', 'readAt', 'createdAt']) &&
              data.userId == userId &&
              data.announcementId == announcementId &&
+             isOptionalBool(data, 'isRead') &&
+             (!('readAt' in data) || data.readAt == null || (data.readAt is timestamp && data.readAt <= request.time)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidFcmToken(data, userId) {
+      return data.keys().hasAll(['userId', 'token', 'platform', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'token', 'platform', 'appVersion', 'topics', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.token is string && data.token.size() >= 10 && data.token.size() <= 512 &&
+             data.platform in ['android'] &&
+             isOptionalString(data, 'appVersion', 40) &&
+             isOptionalStringList(data, 'topics', 20) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
     function isValidAndroidRelease(data) {
@@ -587,8 +606,27 @@ service cloud.firestore {
         allow get: if isOwner(userId) && isAccountActive() && isValidId(announcementId);
         allow list: if isOwner(userId) && isAccountActive();
         allow create: if isOwner(userId) && isAccountActive() && isValidId(announcementId) && isValidReadAnnouncement(incoming(), userId, announcementId);
-        allow update: if false;
+        allow update: if isOwner(userId) &&
+                         isAccountActive() &&
+                         isValidId(announcementId) &&
+                         isValidReadAnnouncement(incoming(), userId, announcementId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().announcementId == existing().announcementId &&
+                         incoming().createdAt == existing().createdAt;
         allow delete: if isOwner(userId) && isAccountActive() && isValidId(announcementId);
+      }
+
+      match /fcmTokens/{tokenId} {
+        allow get: if isValidId(tokenId) && ((isOwner(userId) && isAccountActive()) || isAdmin());
+        allow list: if (isOwner(userId) && isAccountActive()) || isAdmin();
+        allow create: if isOwner(userId) && isAccountActive() && isValidId(tokenId) && isValidFcmToken(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isAccountActive() &&
+                         isValidId(tokenId) &&
+                         isValidFcmToken(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(tokenId) && ((isOwner(userId) && isAccountActive()) || isAdmin());
       }
     }
 

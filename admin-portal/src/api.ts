@@ -215,3 +215,28 @@ export async function analyzeYouTubePlaylistViaBackend(payload: {
   });
 }
 
+export interface SendAnnouncementPushResponse {
+  ok: boolean;
+  announcementId: string;
+  pushStatus: 'NONE' | 'PENDING' | 'SENT' | 'PARTIAL' | 'FAILED' | 'NOT_CONFIGURED';
+  sentCount: number;
+  failedCount: number;
+  registeredTokensCount?: number;
+  cleanedTokensCount?: number;
+  skippedDuplicate?: boolean;
+  topicSent?: boolean;
+  topic?: string;
+  message: string;
+}
+
+export async function sendAnnouncementPushViaBackend(payload: {
+  announcementId: string;
+  forceResend?: boolean;
+}): Promise<SendAnnouncementPushResponse> {
+  return apiFetch<SendAnnouncementPushResponse>('/api/announcements/send-push', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+

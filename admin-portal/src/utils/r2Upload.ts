@@ -250,8 +250,8 @@ export function buildMultiProviderStorageSummary(options: {
         : r2Quota?.r2?.error
           ? `فشل التحقق من R2: ${r2Quota.r2.error}`
           : b2Enabled && r2Quota?.r2Bound === false
-            ? 'غير مربوط في Worker حالياً (التخزين الأساسي يعمل عبر Backblaze B2)'
-            : 'غير مفعّل كسعة متاحة بعد — بانتظار التحقق الفعلي من حساب Cloudflare R2 وربط Worker',
+            ? 'غير مربوط في Worker حالياً (التخزين الأساسي يعمل عبر Backblaze B2 بنجاح)'
+            : 'غير مربوط في Worker — اختياري عند الاعتماد على Backblaze B2',
     },
     b2: {
       provider: 'backblaze-b2',
@@ -581,11 +581,32 @@ export async function fetchJsonOrThrow(
     if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
   }
 
+  const rawText = await res.text().catch(() => '');
   let body: Record<string, unknown> = {};
-  try {
-    body = (await res.json()) as Record<string, unknown>;
-  } catch {
-    body = {};
+  if (rawText) {
+    try {
+      const parsed = JSON.parse(rawText);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        body = parsed as Record<string, unknown>;
+      }
+    } catch {
+      const trimmedText = rawText.trim();
+      if (/^hello\s+world!?$/i.test(trimmedText)) {
+        throw new R2UploadError(
+          'WORKER_UNREACHABLE',
+          'خادم Cloudflare Worker على هذا الرابط ما زال يعرض النص الافتراضي (Hello world) ولم يُنشر عليه كود cloudflare-worker (src/index.js) لربط Backblaze B2 (midad-edu-media-2026) بعد.',
+          false
+        );
+      }
+      if (res.ok && trimmedText) {
+        throw new R2UploadError(
+          'WORKER_UNREACHABLE',
+          'خادم Storage Worker أعاد استجابة نصية/HTML غير متوقعة بدلاً من JSON. تأكد من نشر كود cloudflare-worker الصحيح.',
+          false
+        );
+      }
+      body = {};
+    }
   }
 
   if (!res.ok) {

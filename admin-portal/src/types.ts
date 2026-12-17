@@ -433,6 +433,8 @@ export interface MultiProviderStorageSummary {
   usedPercentOfActive: number;
 }
 
+export type AnnouncementPushStatus = 'NONE' | 'PENDING' | 'SENT' | 'PARTIAL' | 'FAILED' | 'NOT_CONFIGURED';
+
 export interface Announcement {
   id: string;
   title: string;
@@ -443,6 +445,11 @@ export interface Announcement {
   published: boolean;
   status?: PublishStatus;
   deletedAt?: unknown;
+  pushStatus?: AnnouncementPushStatus;
+  pushSentCount?: number;
+  pushFailedCount?: number;
+  pushError?: string;
+  pushDispatchedAt?: unknown;
   createdBy: string;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -554,6 +561,7 @@ export type PlaylistVideoIssueStatus =
 
 export type PlaylistDuplicateType = 'NONE' | 'EXISTING_IN_APP' | 'DUPLICATE_IN_PLAYLIST';
 export type PlaylistSaveMode = 'NEW_LESSONS' | 'LESSON_CONTENT_BLOCKS';
+export type PlaylistDescriptionMode = 'KEEP_ORIGINAL' | 'REMOVE_ALL';
 export type PlaylistRowSaveStatus = 'PENDING' | 'SAVED' | 'FAILED' | 'SKIPPED';
 
 export interface YouTubeImporterStatus {

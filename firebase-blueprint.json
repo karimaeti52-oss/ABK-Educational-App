@@ -384,6 +384,11 @@
         "published": { "type": "boolean" },
         "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
         "deletedAt": { "type": "string", "format": "date-time" },
+        "pushStatus": { "type": "string", "enum": ["NONE", "PENDING", "SENT", "PARTIAL", "FAILED", "NOT_CONFIGURED"] },
+        "pushSentCount": { "type": "integer" },
+        "pushFailedCount": { "type": "integer" },
+        "pushError": { "type": "string" },
+        "pushDispatchedAt": { "type": "string", "format": "date-time" },
         "createdBy": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -427,14 +432,31 @@
     },
     "ReadAnnouncement": {
       "title": "ReadAnnouncement",
-      "description": "Tracks read status of announcements per student",
+      "description": "Tracks persistent read status of announcements per student",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
         "announcementId": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "readAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "announcementId", "createdAt"]
+    },
+    "FcmTokenRecord": {
+      "title": "FcmTokenRecord",
+      "description": "Registered Android FCM device token per student for push delivery",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "token": { "type": "string" },
+        "platform": { "type": "string", "enum": ["android"] },
+        "appVersion": { "type": "string" },
+        "topics": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "token", "platform", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -513,6 +535,10 @@
     "/users/{userId}/readAnnouncements/{announcementId}": {
       "schema": { "$ref": "#/entities/ReadAnnouncement" },
       "description": "Student read announcements tracking"
+    },
+    "/users/{userId}/fcmTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmTokenRecord" },
+      "description": "Student Android FCM device tokens for background/closed push notifications"
     }
   }
 }

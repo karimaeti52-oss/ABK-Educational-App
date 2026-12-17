@@ -144,8 +144,11 @@ jobs:
           fi
           if ! grep -q 'READ_ACCESS_MODE = "authenticated"' cloudflare-worker/wrangler.toml || \
              ! grep -q 'DEFAULT_R2_LIMIT_GB = "10"' cloudflare-worker/wrangler.toml || \
-             ! grep -q 'B2_ENABLED = "false"' cloudflare-worker/wrangler.toml; then
-            echo "::error::cloudflare-worker/wrangler.toml does not match required READ_ACCESS_MODE or 10 GB R2 / B2 disabled defaults."
+             ! grep -q 'B2_ENABLED = "true"' cloudflare-worker/wrangler.toml || \
+             ! grep -q 'B2_BUCKET_NAME = "midad-edu-media-2026"' cloudflare-worker/wrangler.toml || \
+             ! grep -q 'B2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"' cloudflare-worker/wrangler.toml || \
+             ! grep -q 'B2_REGION = "us-east-005"' cloudflare-worker/wrangler.toml; then
+            echo "::error::cloudflare-worker/wrangler.toml does not match required READ_ACCESS_MODE and Backblaze B2 configuration."
             exit 1
           fi
           node --test cloudflare-worker/tests/worker.test.js

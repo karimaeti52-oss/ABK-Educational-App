@@ -8,6 +8,7 @@ import type {
   Lesson,
   LessonExplanation,
   PlaylistBulkSaveReport,
+  PlaylistDescriptionMode,
   PlaylistDuplicateType,
   PlaylistFetchSessionState,
   PlaylistSaveMode,
@@ -350,6 +351,28 @@ export function collectExistingVideoIndex(
   return { byVideoId, catalogPayload: catalogPayload.slice(0, 1500) };
 }
 
+export function applyDescriptionModeToDraftRows(
+  rows: ImportedPlaylistDraftRow[],
+  descriptionMode: PlaylistDescriptionMode
+): ImportedPlaylistDraftRow[] {
+  return rows.map((row) => {
+    if (row.saveStatus === 'SAVED') return row;
+    if (descriptionMode === 'REMOVE_ALL') {
+      if (!row.selected) return row;
+      return {
+        ...row,
+        finalDescription: '',
+      };
+    }
+    return {
+      ...row,
+      finalDescription: row.finalDescription.trim()
+        ? row.finalDescription
+        : row.originalDescription,
+    };
+  });
+}
+
 export function createInitialDraftRows(
   videos: FetchedPlaylistVideo[],
   existingByVideoId: Map<string, ExistingVideoMatch>,
@@ -357,9 +380,11 @@ export function createInitialDraftRows(
     unitId: string;
     unitTitle: string;
     lessonId: string;
+    descriptionMode?: PlaylistDescriptionMode;
   }
 ): ImportedPlaylistDraftRow[] {
   const seenPlaylistIds = new Map<string, string>();
+  const descriptionMode: PlaylistDescriptionMode = defaults.descriptionMode || 'KEEP_ORIGINAL';
 
   return videos.map((video, idx) => {
     let duplicateType: PlaylistDuplicateType = 'NONE';
@@ -389,13 +414,15 @@ export function createInitialDraftRows(
     }
 
     const isSelectableDefault = video.playableInApp && duplicateType === 'NONE';
+    const initialDescription =
+      descriptionMode === 'REMOVE_ALL' && isSelectableDefault ? '' : video.originalDescription;
 
     return {
       ...video,
       rowKey: `${video.videoId || 'invalid'}_${video.originalOrder}_${idx}`,
       selected: isSelectableDefault,
       editedTitle: video.title,
-      finalDescription: video.originalDescription,
+      finalDescription: initialDescription,
       suggestedDescription: '',
       suggestedUnitId: null,
       targetUnitId: defaults.unitId,
@@ -429,6 +456,7 @@ export function syncDraftRowsWithFetchedVideos(
     unitId: string;
     unitTitle: string;
     lessonId: string;
+    descriptionMode?: PlaylistDescriptionMode;
   }
 ): ImportedPlaylistDraftRow[] {
   const prevByKey = new Map<string, ImportedPlaylistDraftRow>();
@@ -439,6 +467,7 @@ export function syncDraftRowsWithFetchedVideos(
     }
   }
 
+  const descriptionMode: PlaylistDescriptionMode = defaults.descriptionMode || 'KEEP_ORIGINAL';
   const freshRows = createInitialDraftRows(mergedVideos, existingByVideoId, defaults);
   return freshRows.map((freshRow) => {
     const k = freshRow.videoId
@@ -447,12 +476,17 @@ export function syncDraftRowsWithFetchedVideos(
     const prev = prevByKey.get(k);
     if (!prev) return freshRow;
 
+    const enforcedDescription =
+      descriptionMode === 'REMOVE_ALL' && prev.selected && prev.saveStatus !== 'SAVED'
+        ? ''
+        : prev.finalDescription;
+
     return {
       ...freshRow,
       rowKey: prev.rowKey,
       selected: prev.selected,
       editedTitle: prev.editedTitle,
-      finalDescription: prev.finalDescription,
+      finalDescription: enforcedDescription,
       suggestedDescription: prev.suggestedDescription,
       suggestedUnitId: prev.suggestedUnitId,
       targetUnitId: prev.targetUnitId,
@@ -475,10 +509,12 @@ export function applyAiAnalysisToDraftRows(
     unitId: string;
     unitTitle: string;
     lessonId: string;
+    descriptionMode?: PlaylistDescriptionMode;
   }
 ): ImportedPlaylistDraftRow[] {
   const byVideoId = new Map<string, (typeof analysis.suggestions)[number]>();
   const byOrder = new Map<number, (typeof analysis.suggestions)[number]>();
+  const descriptionMode: PlaylistDescriptionMode = defaults.descriptionMode || 'KEEP_ORIGINAL';
 
   for (const s of analysis.suggestions) {
     if (s.videoId && !byVideoId.has(s.videoId)) {
@@ -508,6 +544,11 @@ export function applyAiAnalysisToDraftRows(
       const nextDuplicateType =
         sug.duplicateType && sug.duplicateType !== 'NONE' ? sug.duplicateType : row.duplicateType;
       const shouldUnselectDuplicate = nextDuplicateType !== 'NONE';
+      const nextSelected = shouldUnselectDuplicate ? false : row.selected;
+      const nextDescription =
+        descriptionMode === 'REMOVE_ALL' && nextSelected && row.saveStatus !== 'SAVED'
+          ? ''
+          : row.finalDescription;
 
       return {
         sortWeight: Number.isFinite(sug.suggestedOrder)
@@ -519,6 +560,7 @@ export function applyAiAnalysisToDraftRows(
             row.editedTitle === row.title && sug.suggestedTitle
               ? sug.suggestedTitle
               : row.editedTitle,
+          finalDescription: nextDescription,
           suggestedDescription: sug.suggestedDescription || '',
           suggestedUnitId: sugUnit?.id || null,
           targetUnitId: useSuggestedUnit && sugUnit ? sugUnit.id : row.targetUnitId,
@@ -533,7 +575,7 @@ export function applyAiAnalysisToDraftRows(
           similarityAlerts: sug.similarityAlerts || row.similarityAlerts,
           missingDataAlerts: sug.missingDataAlerts || row.missingDataAlerts,
           aiSource: sug.source || analysis.analysisSource,
-          selected: shouldUnselectDuplicate ? false : row.selected,
+          selected: nextSelected,
         },
       };
     }
@@ -634,6 +676,7 @@ export function buildImportedLessonPayload(params: {
   lessonOrder: number;
   teacher: Teacher | null;
   status: PublishStatus;
+  descriptionMode?: PlaylistDescriptionMode;
 }): Record<string, unknown> {
   const watchUrl = getYouTubeWatchUrl(params.row.videoId);
   const safeUnitTitle = (
@@ -646,6 +689,10 @@ export function buildImportedLessonPayload(params: {
     .slice(0, 100);
   const unitOrder = Math.max(0, Math.min(500, Math.round(Number(params.unit?.sortOrder || 1))));
   const safeLessonOrder = Math.max(0, Math.min(500, Math.round(params.lessonOrder)));
+  const finalDesc =
+    params.descriptionMode === 'REMOVE_ALL' && params.row.selected
+      ? ''
+      : params.row.finalDescription.trim().slice(0, 1000);
 
   return {
     subjectId: params.subject.id,
@@ -655,7 +702,7 @@ export function buildImportedLessonPayload(params: {
     unitOrder,
     lessonOrder: safeLessonOrder,
     title: params.row.editedTitle.trim().slice(0, 140),
-    description: params.row.finalDescription.trim().slice(0, 1000),
+    description: finalDesc,
     teacherName: params.teacher?.name?.trim().slice(0, 100) || undefined,
     durationLabel: params.row.durationLabel.trim().slice(0, 30) || undefined,
     thumbnailUrl: params.row.thumbnailUrl.trim().slice(0, 1000) || undefined,
@@ -674,9 +721,14 @@ export function buildImportedVideoBlockPayload(params: {
   staffUid?: string;
   sortOrder: number;
   status: PublishStatus;
+  descriptionMode?: PlaylistDescriptionMode;
 }): Record<string, unknown> {
   const watchUrl = getYouTubeWatchUrl(params.row.videoId);
   const effectiveStatus = params.status;
+  const finalBodyText =
+    params.descriptionMode === 'REMOVE_ALL' && params.row.selected
+      ? undefined
+      : params.row.finalDescription.trim().slice(0, 10000) || undefined;
   return {
     explanationId: params.explanationId,
     lessonId: params.lessonId,
@@ -688,7 +740,7 @@ export function buildImportedVideoBlockPayload(params: {
     subtitle: params.row.channelTitle
       ? `قناة: ${params.row.channelTitle}`.slice(0, 300)
       : undefined,
-    bodyText: params.row.finalDescription.trim().slice(0, 10000) || undefined,
+    bodyText: finalBodyText,
     mediaUrl: watchUrl.slice(0, 1000),
     thumbnailUrl: params.row.thumbnailUrl.trim().slice(0, 1000) || undefined,
     durationLabel: params.row.durationLabel.trim().slice(0, 40) || undefined,
@@ -700,6 +752,7 @@ export function buildImportedVideoBlockPayload(params: {
 export async function executeBulkPlaylistImport(params: {
   rows: ImportedPlaylistDraftRow[];
   saveMode: PlaylistSaveMode;
+  descriptionMode?: PlaylistDescriptionMode;
   subject: Subject;
   units: UnitItem[];
   lessons: Lesson[];
@@ -844,6 +897,7 @@ export async function executeBulkPlaylistImport(params: {
           lessonOrder,
           teacher: params.teacher,
           status: effectiveStatus,
+          descriptionMode: params.descriptionMode,
         });
 
         savedEntityId = await upsertFn('lessons', undefined, payload, params.staff, row.editedTitle.trim());
@@ -907,6 +961,7 @@ export async function executeBulkPlaylistImport(params: {
           staffUid: params.staff.role === 'TEACHER' ? params.staff.uid : undefined,
           sortOrder,
           status: effectiveStatus,
+          descriptionMode: params.descriptionMode,
         });
 
         savedEntityId = await upsertFn(

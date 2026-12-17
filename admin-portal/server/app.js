@@ -31,6 +31,7 @@ import {
   YouTubePlaylistError,
 } from './youtubePlaylistService.js';
 import { organizePlaylistWithAi } from './aiPlaylistOrganizer.js';
+import { sendAnnouncementPushViaFcm } from './fcmPushService.js';
 
 function serializeFirestoreValue(val) {
   if (val instanceof Timestamp) {
@@ -1002,6 +1003,50 @@ export function createAdminApp({ config, firebaseServices }) {
           message: 'تعذر إتمام تحليل قائمة التشغيل بالذكاء الاصطناعي.',
         });
       }
+    }
+  );
+
+  app.post(
+    '/api/announcements/send-push',
+    sensitiveLimiter,
+    verifyStaff,
+    requirePerm(PERMISSIONS.MANAGE_ANNOUNCEMENTS),
+    async (req, res) => {
+      const announcementId =
+        typeof req.body?.announcementId === 'string' ? req.body.announcementId.trim() : '';
+      if (!announcementId || announcementId.length > 128) {
+        return res.status(400).json({
+          error: 'INVALID_ANNOUNCEMENT_ID',
+          message: 'يرجى تحديد معرّف الإعلان الصحيح.',
+        });
+      }
+      const forceResend = req.body?.forceResend === true;
+      const authHeader = req.header('Authorization') || '';
+      const staffIdToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const appCheckToken = req.header('X-Firebase-AppCheck') || '';
+
+      const result = await sendAnnouncementPushViaFcm({
+        announcementId,
+        forceResend,
+        env: process.env,
+        staffIdToken,
+        appCheckToken,
+      });
+
+      await writeAudit({
+        actorUid: req.staff.uid,
+        actorEmail: req.staff.email,
+        actorRole: req.staff.role,
+        action: result.ok ? 'SEND_ANNOUNCEMENT_PUSH' : 'SEND_ANNOUNCEMENT_PUSH_FAILED',
+        entityType: 'Announcement',
+        entityId: announcementId,
+        summary: `${result.pushStatus || 'ERROR'}: ${result.message}`,
+      });
+
+      return res.status(result.status).json({
+        ...result,
+        error: result.ok ? undefined : result.code,
+      });
     }
   );
 

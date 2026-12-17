@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyAiAnalysisToDraftRows,
+  applyDescriptionModeToDraftRows,
   buildImportedLessonPayload,
   buildImportedVideoBlockPayload,
   chunkArray,
@@ -597,4 +598,113 @@ test('chunkArray and mergeChunkedAiResponses combine multi-chunk AI responses cl
   assert.equal(merged.summary.missingDataCount, 1);
   assert.deepEqual(merged.warnings, ['w1', 'w2']);
 });
+
+test('PlaylistDescriptionMode defaults to keeping original descriptions and cleanly clears selected rows when REMOVE_ALL is chosen', async () => {
+  const rows = createInitialDraftRows([SAMPLE_FETCHED[0], SAMPLE_FETCHED[3]], new Map(), {
+    unitId: 'unit_1',
+    unitTitle: 'الميكانيك',
+    lessonId: '',
+  });
+  // Default keeps original descriptions
+  assert.equal(rows[0].finalDescription, SAMPLE_FETCHED[0].originalDescription);
+  assert.equal(rows[1].finalDescription, SAMPLE_FETCHED[3].originalDescription);
+
+  // Switch to REMOVE_ALL: selected rows clear finalDescription while preserving originalDescription
+  const removedRows = applyDescriptionModeToDraftRows(rows, 'REMOVE_ALL');
+  assert.equal(removedRows[0].finalDescription, '');
+  assert.equal(removedRows[0].originalDescription, SAMPLE_FETCHED[0].originalDescription);
+
+  // AI analysis does not auto-apply suggestedDescription when REMOVE_ALL is active
+  const afterAi = applyAiAnalysisToDraftRows(
+    removedRows,
+    {
+      analysisSource: 'GEMINI_AI',
+      disclaimerAr: 'تجربة',
+      summary: { totalAnalyzed: 2, duplicatesCount: 0, similarityCount: 0, missingDataCount: 0 },
+      suggestions: [
+        {
+          key: 'k1',
+          videoId: SAMPLE_FETCHED[0].videoId,
+          originalOrder: SAMPLE_FETCHED[0].originalOrder,
+          suggestedOrder: 1,
+          suggestedTitle: 'عنوان محسن',
+          suggestedUnitId: 'unit_1',
+          suggestedUnitTitle: 'الميكانيك',
+          suggestedLessonId: null,
+          suggestedLessonTitle: 'عنوان محسن',
+          suggestedDescription: 'وصف مقترح بالذكاء الاصطناعي',
+          duplicateType: 'NONE',
+          duplicateSourceTitle: null,
+          similarityAlerts: [],
+          missingDataAlerts: [],
+          source: 'GEMINI_AI',
+        },
+      ],
+      warnings: [],
+    },
+    UNITS,
+    { unitId: 'unit_1', unitTitle: 'الميكانيك', lessonId: '', descriptionMode: 'REMOVE_ALL' }
+  );
+  assert.equal(afterAi[0].finalDescription, '');
+  assert.equal(afterAi[0].suggestedDescription, 'وصف مقترح بالذكاء الاصطناعي');
+
+  // Batch sync also preserves REMOVE_ALL
+  const synced = syncDraftRowsWithFetchedVideos(
+    afterAi,
+    [SAMPLE_FETCHED[0], SAMPLE_FETCHED[3]],
+    new Map(),
+    { unitId: 'unit_1', unitTitle: 'الميكانيك', lessonId: '', descriptionMode: 'REMOVE_ALL' }
+  );
+  assert.equal(synced[0].finalDescription, '');
+
+  // Bulk save with REMOVE_ALL saves empty description while keeping title, watchUrl, thumbnail, duration, order
+  const savedPayloads: Array<Record<string, unknown>> = [];
+  const bulkRes = await executeBulkPlaylistImport({
+    rows: synced,
+    saveMode: 'NEW_LESSONS',
+    descriptionMode: 'REMOVE_ALL',
+    subject: SUBJECT,
+    units: UNITS,
+    lessons: EXISTING_LESSONS,
+    explanations: [],
+    blocks: [],
+    teacher: TEACHER,
+    defaultUnitId: 'unit_1',
+    defaultUnitTitle: 'الميكانيك',
+    defaultLessonId: '',
+    status: 'PUBLISHED',
+    staff: STAFF_MANAGER,
+    playlistTitle: 'قائمة اختبار الوصف',
+    upsertFn: async (_c, _id, data) => {
+      savedPayloads.push(data);
+      return `les_saved_${savedPayloads.length}`;
+    },
+  });
+
+  assert.equal(bulkRes.report.succeededCount, 2);
+  assert.equal(savedPayloads[0].description, '');
+  assert.equal(savedPayloads[0].title, 'عنوان محسن');
+  assert.equal(savedPayloads[0].videoUrl, 'https://www.youtube.com/watch?v=validVid001');
+  assert.equal(savedPayloads[0].durationLabel, '15:20');
+  assert.equal(savedPayloads[0].thumbnailUrl, 'https://i.ytimg.com/vi/validVid001/hqdefault.jpg');
+
+  // Block payload also omits bodyText under REMOVE_ALL
+  const blockPayload = buildImportedVideoBlockPayload({
+    row: { ...rows[0], selected: true },
+    explanationId: 'exp_1',
+    lessonId: 'les_1',
+    subjectId: SUBJECT.id,
+    teacher: TEACHER,
+    sortOrder: 1,
+    status: 'PUBLISHED',
+    descriptionMode: 'REMOVE_ALL',
+  });
+  assert.equal(blockPayload.bodyText, undefined);
+  assert.equal(blockPayload.mediaUrl, 'https://www.youtube.com/watch?v=validVid001');
+
+  // Switching back to KEEP_ORIGINAL restores originalDescription for unsaved rows
+  const restored = applyDescriptionModeToDraftRows(removedRows, 'KEEP_ORIGINAL');
+  assert.equal(restored[0].finalDescription, SAMPLE_FETCHED[0].originalDescription);
+});
+
 

@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import cryptoNode from 'node:crypto';
 import { createWorkerHandler, clearLimitsCacheForTests } from '../src/index.js';
 import { clearJwksCacheForTests } from '../src/auth.js';
+import {
+  buildCanonicalQueryString,
+  createB2S3Client,
+  diagnoseB2Config,
+  signS3PresignedGetUrl,
+  signS3Request,
+} from '../src/b2S3Client.js';
 
 function toBase64Url(input) {
   const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : new Uint8Array(input);
@@ -329,6 +337,7 @@ function createMockFetch({ publicJwk, firestoreDocs = {}, firestoreErrorSuffix =
           etag: rec.etag,
         };
         if (rec.metadata.accessLevel) respHeaders['x-amz-meta-access-level'] = rec.metadata.accessLevel;
+        if (rec.metadata.originalName) respHeaders['x-amz-meta-original-name'] = rec.metadata.originalName;
         return new Response(null, { status: 200, headers: respHeaders });
       }
 
@@ -1529,6 +1538,341 @@ test('Worker /b2/signed-url and /signed-url generate short-lived AWS S3 V4 presi
   assert.ok(parsedSigned.searchParams.get('X-Amz-Signature')?.length === 64);
   assert.ok(parsedSigned.searchParams.get('response-content-disposition')?.includes('attachment'));
 });
+
+test('Worker defaults primaryProvider to r2 when B2 is disabled and allows abk-educational-app.pages.dev preview origins', async () => {
+  clearJwksCacheForTests();
+  clearLimitsCacheForTests();
+  const { privateKey, publicJwk } = await generateTestKeyPair();
+  const bucket = createMockR2Bucket();
+  const worker = createWorkerHandler({
+    fetchImpl: createMockFetch({ publicJwk }),
+  });
+  const env = {
+    ...BASE_ENV,
+    MEDIA_BUCKET: bucket,
+    B2_ENABLED: 'false',
+    ALLOWED_ORIGINS: 'https://abk-educational-app.pages.dev',
+  };
+  const adminToken = await signTestJwt(privateKey, makeClaims('admin_r2', 'admin@midad.test', { abkRole: 'SUPER_ADMIN' }));
+
+  const healthRes = await worker.fetch(new Request('https://r2.midad.edu/health'), env);
+  assert.equal(healthRes.status, 200);
+  const healthJson = await healthRes.json();
+  assert.equal(healthJson.primaryProvider, 'r2');
+  assert.equal(healthJson.r2Bound, true);
+  assert.equal(healthJson.b2Enabled, false);
+
+  const previewPreflight = await worker.fetch(
+    new Request('https://r2.midad.edu/quota', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://abc123.abk-educational-app.pages.dev' },
+    }),
+    env
+  );
+  assert.equal(previewPreflight.status, 204);
+  assert.equal(
+    previewPreflight.headers.get('Access-Control-Allow-Origin'),
+    'https://abc123.abk-educational-app.pages.dev'
+  );
+
+  const quotaRes = await worker.fetch(
+    new Request('https://r2.midad.edu/quota', {
+      headers: {
+        Origin: 'https://abc123.abk-educational-app.pages.dev',
+        Authorization: `Bearer ${adminToken}`,
+      },
+    }),
+    env
+  );
+  assert.equal(quotaRes.status, 200);
+  const quotaJson = await quotaRes.json();
+  assert.equal(quotaJson.primaryProvider, 'r2');
+  assert.equal(quotaJson.verified, true);
+});
+
+function nodeHmac(key, data) {
+  return cryptoNode.createHmac('sha256', key).update(data).digest();
+}
+
+function nodeSha256Hex(data) {
+  return cryptoNode.createHash('sha256').update(data).digest('hex');
+}
+
+test('B2 AWS SigV4 request & presigned URL signing match independent Node crypto reference with strict RFC 3986 encoding', async () => {
+  const fixedNow = new Date('2026-12-17T08:30:45.000Z');
+  const accessKeyId = 'test_b2_key_id';
+  const secretAccessKey = 'test_b2_app_secret';
+  const region = 'us-east-005';
+  const url = 'https://s3.us-east-005.backblazeb2.com/midad-edu-media-2026/videos/lesson%2001.mp4?uploads=';
+  const payload = new TextEncoder().encode('hello-b2');
+
+  const signedHeaders = await signS3Request({
+    method: 'POST',
+    url,
+    region,
+    accessKeyId,
+    secretAccessKey,
+    headers: { 'Content-Type': 'video/mp4', 'x-amz-meta-access-level': 'private' },
+    bodyBytes: payload,
+    now: fixedNow,
+  });
+
+  const auth = signedHeaders.get('Authorization');
+  assert.ok(auth);
+  const sigMatch = /Signature=([a-f0-9]{64})$/.exec(auth);
+  assert.ok(sigMatch, 'Expected 64-char hex Signature in Authorization header');
+
+  const urlObj = new URL(url);
+  const amzDate = '20261217T083045Z';
+  const dateStamp = '20261217';
+  const payloadHash = nodeSha256Hex(payload);
+  const canonicalHeaders = [
+    `content-type:video/mp4`,
+    `host:${urlObj.host}`,
+    `x-amz-content-sha256:${payloadHash}`,
+    `x-amz-date:${amzDate}`,
+    `x-amz-meta-access-level:private`,
+  ].join('\n') + '\n';
+  const signedHeadersList = 'content-type;host;x-amz-content-sha256;x-amz-date;x-amz-meta-access-level';
+  const canonicalRequest = [
+    'POST',
+    urlObj.pathname,
+    'uploads=',
+    canonicalHeaders,
+    signedHeadersList,
+    payloadHash,
+  ].join('\n');
+  const credentialScope = `${dateStamp}/${region}/s3/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    nodeSha256Hex(canonicalRequest),
+  ].join('\n');
+  const kDate = nodeHmac(`AWS4${secretAccessKey}`, dateStamp);
+  const kRegion = nodeHmac(kDate, region);
+  const kService = nodeHmac(kRegion, 's3');
+  const kSigning = nodeHmac(kService, 'aws4_request');
+  const expectedSig = cryptoNode.createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+
+  assert.equal(sigMatch[1], expectedSig);
+
+  // Verify presigned GET URL with spaces and RFC 5987 UTF-8 filename uses %20 (never +) and matches SigV4
+  const disposition = `attachment; filename="physics summary.pdf"; filename*=UTF-8''${encodeURIComponent('ملخص الفيزياء.pdf')}`;
+  const presigned = await signS3PresignedGetUrl({
+    url: 'https://s3.us-east-005.backblazeb2.com/midad-edu-media-2026/materials/physics_01.pdf',
+    region,
+    accessKeyId,
+    secretAccessKey,
+    expiresInSec: 180,
+    responseContentDisposition: disposition,
+    now: fixedNow,
+  });
+
+  // Ensure query string never uses '+' for space in response-content-disposition
+  assert.equal(presigned.signedUrl.includes('filename%3D%22physics+summary.pdf'), false);
+  assert.ok(presigned.signedUrl.includes('filename%3D%22physics%20summary.pdf'));
+
+  const parsedPresigned = new URL(presigned.signedUrl);
+  const wireSig = parsedPresigned.searchParams.get('X-Amz-Signature');
+  assert.ok(wireSig && wireSig.length === 64);
+
+  const unsignedUrlObj = new URL(presigned.signedUrl);
+  unsignedUrlObj.searchParams.delete('X-Amz-Signature');
+  const presignedCanonicalQuery = buildCanonicalQueryString(unsignedUrlObj);
+  const presignedCanonicalReq = [
+    'GET',
+    unsignedUrlObj.pathname,
+    presignedCanonicalQuery,
+    `host:${unsignedUrlObj.host}\n`,
+    'host',
+    'UNSIGNED-PAYLOAD',
+  ].join('\n');
+  const presignedStringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    nodeSha256Hex(presignedCanonicalReq),
+  ].join('\n');
+  const expectedPresignedSig = cryptoNode
+    .createHmac('sha256', kSigning)
+    .update(presignedStringToSign)
+    .digest('hex');
+  assert.equal(wireSig, expectedPresignedSig);
+});
+
+test('B2 S3 client handles paginated ListObjectsV2, Arabic filenames in metadata, 503 GetObject error, 404 NoSuchUpload XML, and non-secret /health diagnostics', async () => {
+  clearJwksCacheForTests();
+  clearLimitsCacheForTests();
+  const { privateKey, publicJwk } = await generateTestKeyPair();
+
+  // 1. Paginated ListObjectsV2 with '+'/'='/'/' continuation token
+  let listCalls = 0;
+  const continuationTokenSample = 'abc+def/ghi=01';
+  const pagedB2Client = createB2S3Client(
+    {
+      B2_ENDPOINT: 'https://s3.us-east-005.backblazeb2.com',
+      B2_REGION: 'us-east-005',
+      B2_BUCKET_NAME: 'midad-edu-media-2026',
+      B2_KEY_ID: 'key_id_test',
+      B2_APPLICATION_KEY: 'app_key_test',
+    },
+    async (url) => {
+      listCalls += 1;
+      const parsed = new URL(String(url));
+      if (listCalls === 1) {
+        return new Response(
+          `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>${continuationTokenSample}</NextContinuationToken><Contents><Key>a.mp4</Key><Size>100</Size></Contents></ListBucketResult>`,
+          { status: 200 }
+        );
+      }
+      assert.equal(parsed.searchParams.get('continuation-token'), continuationTokenSample);
+      // Verify RFC 3986 encoding on the wire for '+' in query string
+      assert.ok(String(url).includes('abc%2Bdef%2Fghi%3D01'));
+      return new Response(
+        `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>b.pdf</Key><Size>250</Size></Contents></ListBucketResult>`,
+        { status: 200 }
+      );
+    }
+  );
+  const usage = await pagedB2Client.computeBucketUsage();
+  assert.equal(listCalls, 2);
+  assert.equal(usage.fileCount, 2);
+  assert.equal(usage.usedBytes, 350);
+
+  // 2. Worker with Arabic filename, GetObject 500 fail-closed, 404 NoSuchUpload XML, and non-secret /health diagnostics
+  const b2Store = createMockB2S3Store();
+  let forceGetError = false;
+  let forceNoSuchUpload404 = false;
+  const baseFetch = createMockFetch({
+    publicJwk,
+    b2Store,
+    firestoreDocs: {
+      'documents/admins/owner_ar': {
+        uid: { stringValue: 'owner_ar' },
+        active: { booleanValue: true },
+        role: { stringValue: 'SUPER_ADMIN' },
+      },
+    },
+  });
+
+  const worker = createWorkerHandler({
+    fetchImpl: async (url, init = {}) => {
+      const strUrl = String(url);
+      if (strUrl.includes('backblazeb2.com')) {
+        const method = (init.method || 'GET').toUpperCase();
+        if (forceGetError && method === 'GET' && !strUrl.includes('list-type=2')) {
+          return new Response('<Error><Code>InternalError</Code><Message>B2 outage</Message></Error>', { status: 500 });
+        }
+        if (forceNoSuchUpload404 && method === 'PUT' && strUrl.includes('uploadId=')) {
+          return new Response('<Error><Code>NoSuchUpload</Code><Message>Expired upload</Message></Error>', {
+            status: 404,
+          });
+        }
+      }
+      return baseFetch(url, init);
+    },
+  });
+
+  const secretKeyId = '005very_secret_key_id_do_not_leak';
+  const secretAppKey = 'K005very_secret_app_key_do_not_leak';
+  const envB2 = {
+    ...BASE_ENV,
+    B2_ENABLED: 'true',
+    B2_ENDPOINT: 'https://s3.us-east-005.backblazeb2.com',
+    B2_REGION: 'us-east-005',
+    B2_BUCKET_NAME: 'midad-edu-media-2026',
+    B2_KEY_ID: secretKeyId,
+    B2_APPLICATION_KEY: secretAppKey,
+  };
+
+  // /health must expose non-secret b2ConfigStatus and NEVER leak secrets
+  const healthRes = await worker.fetch(new Request('https://r2.midad.edu/health'), envB2);
+  const healthText = await healthRes.text();
+  assert.equal(healthText.includes(secretKeyId), false);
+  assert.equal(healthText.includes(secretAppKey), false);
+  const healthJson = JSON.parse(healthText);
+  assert.equal(healthJson.b2ConfigStatus.valid, true);
+  assert.equal(healthJson.b2ConfigStatus.region, 'us-east-005');
+  assert.equal(healthJson.b2ConfigStatus.hasKeyId, true);
+  assert.equal(healthJson.b2ConfigStatus.hasApplicationKey, true);
+
+  // Missing secret diagnostics on /health must name missingVars safely
+  const diagMissing = diagnoseB2Config({
+    B2_ENABLED: 'true',
+    B2_ENDPOINT: 'https://s3.us-east-005.backblazeb2.com',
+    B2_BUCKET_NAME: 'midad-edu-media-2026',
+  });
+  assert.equal(diagMissing.valid, false);
+  assert.deepEqual(diagMissing.missingVars, ['B2_KEY_ID', 'B2_APPLICATION_KEY']);
+
+  const ownerToken = await signTestJwt(privateKey, makeClaims('owner_ar', 'owner@midad.test'));
+  const studentToken = await signTestJwt(privateKey, makeClaims('student_ar', 'student@midad.test'));
+
+  // Arabic filename upload succeeds without Headers TypeError & roundtrips via /b2/signed-url
+  const upArabicRes = await worker.fetch(
+    new Request(
+      `https://r2.midad.edu/upload?fileName=${encodeURIComponent('ملخص الفيزياء.pdf')}&folder=materials&provider=b2`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/pdf' },
+        body: new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55]),
+      }
+    ),
+    envB2
+  );
+  assert.equal(upArabicRes.status, 201);
+  const upArabicJson = await upArabicRes.json();
+
+  const b2ClientDirect = createB2S3Client(envB2, baseFetch);
+  const headArabic = await b2ClientDirect.headObject(upArabicJson.objectKey);
+  assert.equal(headArabic.customMetadata.originalName, 'ملخص الفيزياء.pdf');
+
+  const signedArabicRes = await worker.fetch(
+    new Request(
+      `https://r2.midad.edu/b2/signed-url?key=${encodeURIComponent(upArabicJson.objectKey)}&download=1`,
+      { headers: { Authorization: `Bearer ${studentToken}` } }
+    ),
+    envB2
+  );
+  assert.equal(signedArabicRes.status, 200);
+  const signedArabicJson = await signedArabicRes.json();
+  const parsedArabicSigned = new URL(signedArabicJson.signedUrl);
+  assert.ok(
+    parsedArabicSigned.searchParams.get('response-content-disposition')?.includes("filename*=UTF-8''")
+  );
+  assert.equal(signedArabicJson.signedUrl.includes('+'), false);
+
+  // Non-OK GetObject from B2 returns JSON 503 instead of streaming XML with HTTP 200
+  forceGetError = true;
+  const failedReadRes = await worker.fetch(
+    new Request(upArabicJson.publicUrl, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    }),
+    envB2
+  );
+  assert.equal(failedReadRes.status, 503);
+  const failedReadJson = await failedReadRes.json();
+  assert.equal(failedReadJson.code, 'B2_UNAVAILABLE');
+  forceGetError = false;
+
+  // B2 NoSuchUpload 404 returns 404 UPLOAD_SESSION_NOT_FOUND
+  forceNoSuchUpload404 = true;
+  const missingPartB2 = await worker.fetch(
+    new Request(
+      'https://r2.midad.edu/multipart/part?key=videos/expired.mp4&uploadId=expired_b2_id&partNumber=1&provider=b2',
+      {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${ownerToken}` },
+        body: new Uint8Array([1, 2, 3]),
+      }
+    ),
+    envB2
+  );
+  assert.equal(missingPartB2.status, 404);
+  assert.equal((await missingPartB2.json()).code, 'UPLOAD_SESSION_NOT_FOUND');
+});
+
 
 
 

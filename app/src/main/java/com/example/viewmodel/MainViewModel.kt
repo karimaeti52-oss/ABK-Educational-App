@@ -22,6 +22,8 @@ import com.example.data.model.UnitItem
 import com.example.data.model.UserProfile
 import com.example.data.repository.AbkContentRepository
 import com.example.data.repository.StudentRepository
+import com.example.util.NotificationHelper
+import com.example.util.ReadAnnouncementsLocalStore
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -59,7 +62,8 @@ class MainViewModel(
     private val currentUserId: String,
     private val currentUserEmail: String?,
     private val isEmailVerified: Boolean,
-    firebaseUser: FirebaseUser
+    firebaseUser: FirebaseUser,
+    private val readLocalStore: ReadAnnouncementsLocalStore? = null
 ) : ViewModel() {
 
     private companion object {
@@ -73,9 +77,19 @@ class MainViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
 
+    private val _localCachedReadIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _optimisticReadIds = MutableStateFlow<Set<String>>(emptySet())
+
     init {
         viewModelScope.launch {
             studentRepository.ensureUserProfile(firebaseUser)
+        }
+        if (readLocalStore != null) {
+            viewModelScope.launch {
+                readLocalStore.observeReadIds(currentUserId).collect { cached ->
+                    _localCachedReadIds.value = cached
+                }
+            }
         }
     }
 
@@ -140,13 +154,24 @@ class MainViewModel(
     val progressState: StateFlow<UiState<List<LessonProgress>>> =
         studentRepository.observeProgress(currentUserId).asUiState("تعذر تحميل تقدم المشاهدة")
 
-    val readAnnouncementIds: StateFlow<Set<String>> =
-        studentRepository.observeReadAnnouncementIds(currentUserId)
-            .catch { error ->
-                if (error is CancellationException) throw error
-                emit(emptySet())
+    private val remoteReadIdsFlow = studentRepository.observeReadAnnouncementIds(currentUserId)
+        .onEach { remote ->
+            if (remote.isNotEmpty()) {
+                readLocalStore?.syncRemoteReadIds(currentUserId, remote)
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+        }
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(_localCachedReadIds.value)
+        }
+
+    val readAnnouncementIds: StateFlow<Set<String>> = combine(
+        remoteReadIdsFlow,
+        _localCachedReadIds,
+        _optimisticReadIds
+    ) { remote, local, optimistic ->
+        remote + local + optimistic
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     val unreadAnnouncementsCount: StateFlow<Int> = combine(
         announcementsState,
@@ -154,7 +179,7 @@ class MainViewModel(
     ) { state, readIds ->
         val items = (state as? UiState.Success)?.data ?: emptyList()
         items.count { it.id !in readIds }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     private val coreSearchInputs = combine(
         _searchQuery,
@@ -265,21 +290,49 @@ class MainViewModel(
     }
 
     fun markAnnouncementRead(announcementId: String) {
+        val cleanId = announcementId.trim()
+        if (cleanId.isEmpty()) return
+        _optimisticReadIds.value = _optimisticReadIds.value + cleanId
         viewModelScope.launch {
-            studentRepository.markAnnouncementRead(currentUserId, announcementId)
+            readLocalStore?.markRead(currentUserId, listOf(cleanId))
+            val result = studentRepository.markAnnouncementRead(currentUserId, cleanId)
+            result.onFailure { err ->
+                Log.w(TAG, "Failed to persist markAnnouncementRead($cleanId)", err)
+            }
         }
     }
 
     fun markAllAnnouncementsRead() {
         val announcements = (announcementsState.value as? UiState.Success)?.data.orEmpty()
         val readIds = readAnnouncementIds.value
-        val unread = announcements.filter { it.id !in readIds }
-        if (unread.isEmpty()) return
+        val unreadIds = announcements.map { it.id }.filter { it.isNotBlank() && it !in readIds }.distinct()
+        if (unreadIds.isEmpty()) {
+            _snackbarEvents.tryEmit("جميع الإشعارات مقروءة بالفعل")
+            return
+        }
         viewModelScope.launch {
-            unread.forEach { announcement ->
-                studentRepository.markAnnouncementRead(currentUserId, announcement.id)
+            _optimisticReadIds.value = _optimisticReadIds.value + unreadIds
+            val result = studentRepository.markAllAnnouncementsRead(currentUserId, unreadIds)
+            result.onSuccess {
+                readLocalStore?.markRead(currentUserId, unreadIds)
+                _snackbarEvents.tryEmit("تم تحديد جميع الإشعارات كمقروءة")
+            }.onFailure { err ->
+                _optimisticReadIds.value = _optimisticReadIds.value - unreadIds.toSet()
+                _snackbarEvents.tryEmit(err.extractReadableFirestoreMessage("تعذر حفظ حالة قراءة الإشعارات"))
             }
-            _snackbarEvents.tryEmit("تم تحديد جميع الإشعارات كمقروءة")
+        }
+    }
+
+    fun registerFcmToken(token: String, appVersion: String) {
+        val cleanToken = token.trim()
+        if (cleanToken.length < 10) return
+        viewModelScope.launch {
+            studentRepository.saveFcmToken(
+                userId = currentUserId,
+                token = cleanToken,
+                appVersion = appVersion,
+                topics = listOf(NotificationHelper.TOPIC_STUDENTS_ALL)
+            )
         }
     }
 

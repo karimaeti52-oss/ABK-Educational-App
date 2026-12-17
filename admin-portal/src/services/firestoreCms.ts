@@ -83,7 +83,12 @@ export function subscribePlatformConfig(
 ): Unsubscribe {
   return onSnapshot(doc(firestoreDb, 'platformConfig', 'main'), (snap) => {
     if (snap.exists()) {
-      onData({ ...DEFAULT_PLATFORM_CONFIG, ...(snap.data() as Partial<PlatformConfig>) });
+      const remote = snap.data() as Partial<PlatformConfig>;
+      const merged: PlatformConfig = { ...DEFAULT_PLATFORM_CONFIG, ...remote };
+      if (!String(merged.r2WorkerBaseUrl || '').trim() && DEFAULT_PLATFORM_CONFIG.r2WorkerBaseUrl) {
+        merged.r2WorkerBaseUrl = DEFAULT_PLATFORM_CONFIG.r2WorkerBaseUrl;
+      }
+      onData(merged);
     } else {
       onData(DEFAULT_PLATFORM_CONFIG);
     }

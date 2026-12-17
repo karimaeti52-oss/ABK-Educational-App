@@ -80,7 +80,12 @@ export function normalizeEnvLimits(env, dynamicConfig = null) {
   const primaryProvider = b2Enabled ? 'b2' : env?.MEDIA_BUCKET ? 'r2' : 'b2';
 
   const targetStorageLimitGb = r2StorageLimitGb + b2StorageLimitGb;
-  const totalStorageLimitGb = b2Enabled ? r2StorageLimitGb + b2StorageLimitGb : r2StorageLimitGb;
+  const totalStorageLimitGb =
+    env?.MEDIA_BUCKET && b2Enabled
+      ? r2StorageLimitGb + b2StorageLimitGb
+      : b2Enabled
+        ? b2StorageLimitGb
+        : r2StorageLimitGb;
 
   return {
     maxVideoSizeMb: toPositiveInt(

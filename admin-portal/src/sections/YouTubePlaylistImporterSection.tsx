@@ -24,6 +24,7 @@ import type {
   FetchYouTubePlaylistResponse,
   ImportedPlaylistDraftRow,
   PlaylistBulkSaveReport,
+  PlaylistDescriptionMode,
   PlaylistFetchSessionState,
   PlaylistSaveMode,
   PublishStatus,
@@ -32,6 +33,7 @@ import type {
 } from '../types';
 import {
   applyAiAnalysisToDraftRows,
+  applyDescriptionModeToDraftRows,
   chunkArray,
   collectExistingVideoIndex,
   createEmptyFetchSessionState,
@@ -128,6 +130,7 @@ export function YouTubePlaylistImporterSection({
 
   const [filterTab, setFilterTab] = useState<ReviewFilterTab>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [descriptionMode, setDescriptionMode] = useState<PlaylistDescriptionMode>('KEEP_ORIGINAL');
 
   const filteredSubjects = useMemo(() => {
     if (!selectedNodeId) return activeSubjects;
@@ -271,6 +274,7 @@ export function YouTubePlaylistImporterSection({
           unitId: selectedUnitId,
           unitTitle: selectedUnit?.title || manualUnitTitle || 'الوحدة الأولى',
           lessonId: selectedLessonId,
+          descriptionMode,
         };
         setDraftRows((prevRows) =>
           syncDraftRowsWithFetchedVideos(
@@ -391,6 +395,7 @@ export function YouTubePlaylistImporterSection({
         unitId: selectedUnitId,
         unitTitle: selectedUnit?.title || manualUnitTitle || 'الوحدة الأولى',
         lessonId: selectedLessonId,
+        descriptionMode,
       });
       setDraftRows(merged);
       setAiDisclaimer(analysis.disclaimerAr);
@@ -408,8 +413,22 @@ export function YouTubePlaylistImporterSection({
     }
   }
 
+  function handleDescriptionModeChange(nextMode: PlaylistDescriptionMode) {
+    setDescriptionMode(nextMode);
+    setDraftRows((prev) => applyDescriptionModeToDraftRows(prev, nextMode));
+  }
+
   function updateRowAt(rowKey: string, patch: Partial<ImportedPlaylistDraftRow>) {
-    setDraftRows((prev) => prev.map((r) => (r.rowKey === rowKey ? { ...r, ...patch } : r)));
+    setDraftRows((prev) =>
+      prev.map((r) => {
+        if (r.rowKey !== rowKey) return r;
+        const merged = { ...r, ...patch };
+        if (descriptionMode === 'REMOVE_ALL' && merged.selected && merged.saveStatus !== 'SAVED') {
+          merged.finalDescription = '';
+        }
+        return merged;
+      })
+    );
   }
 
   function applyUnitDefaultToUnmodifiedRows(unitId: string, unitTitle: string) {
@@ -497,6 +516,7 @@ export function YouTubePlaylistImporterSection({
       const { rows: updatedRows, report } = await executeBulkPlaylistImport({
         rows: draftRows,
         saveMode,
+        descriptionMode,
         subject: selectedSubject,
         units: subjectUnits,
         lessons: store.lessons,
@@ -911,6 +931,7 @@ export function YouTubePlaylistImporterSection({
                   </span>
                   <button
                     type="button"
+                    disabled={descriptionMode === 'REMOVE_ALL'}
                     onClick={() =>
                       setDraftRows((prev) =>
                         prev.map((r) =>
@@ -920,9 +941,11 @@ export function YouTubePlaylistImporterSection({
                         )
                       )
                     }
-                    className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100"
+                    className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    تطبيق الوصف المقترح على الكل
+                    {descriptionMode === 'REMOVE_ALL'
+                      ? 'تم تعطيل تطبيق الوصف المقترح (سياسة إزالة الوصف مفعّلة)'
+                      : 'تطبيق الوصف المقترح على الكل'}
                   </button>
                 </div>
                 <p className="leading-relaxed">{aiDisclaimer}</p>
@@ -930,6 +953,64 @@ export function YouTubePlaylistImporterSection({
                   <p key={i} className="text-amber-800">• {w}</p>
                 ))}
               </div>
+            )}
+          </div>
+
+          {/* Description Policy Control Before Final Approval */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h4 className="text-xs font-extrabold text-[#0F294A]">
+                  خيارات الوصف قبل اعتماد وحفظ الفيديوهات في تطبيق مداد
+                </h4>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  يؤثر هذا الخيار على البيانات المحفوظة في مداد فقط ولا يعدّل أي فيديو أو وصف على YouTube.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <label
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    descriptionMode === 'KEEP_ORIGINAL'
+                      ? 'border-[#0F294A] bg-sky-50 text-[#0F294A]'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="playlistDescriptionMode"
+                    value="KEEP_ORIGINAL"
+                    checked={descriptionMode === 'KEEP_ORIGINAL'}
+                    disabled={saving}
+                    onChange={() => handleDescriptionModeChange('KEEP_ORIGINAL')}
+                    className="h-3.5 w-3.5 text-[#0F294A]"
+                  />
+                  <span>الاحتفاظ بالوصف الأصلي</span>
+                </label>
+
+                <label
+                  className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    descriptionMode === 'REMOVE_ALL'
+                      ? 'border-amber-500 bg-amber-50 text-amber-950'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="playlistDescriptionMode"
+                    value="REMOVE_ALL"
+                    checked={descriptionMode === 'REMOVE_ALL'}
+                    disabled={saving}
+                    onChange={() => handleDescriptionModeChange('REMOVE_ALL')}
+                    className="h-3.5 w-3.5 text-amber-600"
+                  />
+                  <span>إزالة الوصف الأصلي من جميع الفيديوهات المحددة</span>
+                </label>
+              </div>
+            </div>
+            {descriptionMode === 'REMOVE_ALL' && (
+              <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                سيتم حفظ جميع الفيديوهات المحددة بدون وصف داخل مداد (مع الاحتفاظ بالعنوان، الرابط، الصورة المصغرة، المدة، والترتيب)، ولن يُطبَّق الوصف المقترح تلقائياً.
+              </p>
             )}
           </div>
 
@@ -982,13 +1063,14 @@ export function YouTubePlaylistImporterSection({
               <button
                 type="button"
                 onClick={() =>
-                  setDraftRows((prev) =>
-                    prev.map((r) =>
+                  setDraftRows((prev) => {
+                    const updated = prev.map((r) =>
                       r.saveStatus === 'SAVED'
                         ? r
                         : { ...r, selected: r.playableInApp && r.duplicateType === 'NONE' }
-                    )
-                  )
+                    );
+                    return applyDescriptionModeToDraftRows(updated, descriptionMode);
+                  })
                 }
                 className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
               >
@@ -1023,6 +1105,7 @@ export function YouTubePlaylistImporterSection({
                   index={idx}
                   totalCount={draftRows.length}
                   saveMode={saveMode}
+                  descriptionMode={descriptionMode}
                   units={subjectUnits}
                   subjectLessons={subjectLessons}
                   disabled={saving}
@@ -1043,6 +1126,14 @@ export function YouTubePlaylistImporterSection({
                 </p>
                 <p className="text-xs text-slate-500">
                   لن يتم حفظ أي فيديو في Firestore قبل الضغط على زر «اعتماد وحفظ جميع الفيديوهات المحددة».
+                </p>
+                <p className="text-[11px] font-bold text-slate-700">
+                  سياسة الوصف الحالية:{' '}
+                  <span className={descriptionMode === 'REMOVE_ALL' ? 'text-amber-700' : 'text-sky-700'}>
+                    {descriptionMode === 'REMOVE_ALL'
+                      ? 'إزالة الوصف الأصلي من جميع الفيديوهات المحددة (حفظ بدون وصف في مداد)'
+                      : 'الاحتفاظ بالوصف الأصلي'}
+                  </span>
                 </p>
                 {savingProgress && (
                   <p className="text-xs font-bold text-sky-700">

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.security.MessageDigest
 
 class StudentRepository(
     private val db: FirebaseFirestore
@@ -35,7 +36,7 @@ class StudentRepository(
         private val STAFF_CLAIMS_ROLES = setOf("SUPER_ADMIN", "ADMIN", "CONTENT_MANAGER", "TEACHER", "VIEWER")
         const val FAVORITES_LIMIT = 200L
         const val PROGRESS_LIMIT = 200L
-        const val READ_ANNOUNCEMENTS_LIMIT = 100L
+        const val READ_ANNOUNCEMENTS_LIMIT = 500L
     }
 
     private fun requireUserId(): String =
@@ -307,7 +308,10 @@ class StudentRepository(
                 .limit(READ_ANNOUNCEMENTS_LIMIT)
                 .snapshots()
                 .map { snapshot ->
-                    snapshot.documents.map { it.id }.toSet()
+                    snapshot.documents
+                        .filter { it.getBoolean("isRead") != false }
+                        .map { it.id }
+                        .toSet()
                 }
                 .catch { error ->
                     logStreamError(error, uid, OperationType.LIST, path)
@@ -317,19 +321,30 @@ class StudentRepository(
     }
 
     suspend fun markAnnouncementRead(userId: String, announcementId: String): Result<Unit> {
-        val docPath = "users/$userId/readAnnouncements/$announcementId"
+        val cleanId = announcementId.trim()
+        if (cleanId.isEmpty()) return Result.success(Unit)
+        val docPath = "users/$userId/readAnnouncements/$cleanId"
         return try {
             val uid = requireUserId()
             check(uid == userId)
             val docRef = db.collection("users").document(uid)
-                .collection("readAnnouncements").document(announcementId)
+                .collection("readAnnouncements").document(cleanId)
             val snap = docRef.get().await()
             if (!snap.exists()) {
                 docRef.set(
                     mapOf(
                         "userId" to uid,
-                        "announcementId" to announcementId,
+                        "announcementId" to cleanId,
+                        "isRead" to true,
+                        "readAt" to FieldValue.serverTimestamp(),
                         "createdAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else if (snap.getBoolean("isRead") != true) {
+                docRef.update(
+                    mapOf(
+                        "isRead" to true,
+                        "readAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
             }
@@ -337,9 +352,128 @@ class StudentRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, docPath)
+            handleFirestoreError(e, OperationType.WRITE, docPath)
             Result.failure(e)
         }
+    }
+
+    suspend fun markAllAnnouncementsRead(
+        userId: String,
+        announcementIds: Collection<String>
+    ): Result<Unit> {
+        val distinctIds = announcementIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (distinctIds.isEmpty()) return Result.success(Unit)
+        val path = "users/$userId/readAnnouncements"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId)
+            val readCol = db.collection("users").document(uid).collection("readAnnouncements")
+            val existingById = runCatching {
+                readCol.limit(READ_ANNOUNCEMENTS_LIMIT).get().await().documents.associateBy { it.id }
+            }.getOrDefault(emptyMap())
+
+            val pendingOps = mutableListOf<Pair<String, Boolean>>() // id to exists
+            for (annId in distinctIds) {
+                val existing = existingById[annId]
+                if (existing == null || !existing.exists()) {
+                    pendingOps.add(annId to false)
+                } else if (existing.getBoolean("isRead") != true) {
+                    pendingOps.add(annId to true)
+                }
+            }
+
+            if (pendingOps.isEmpty()) {
+                return Result.success(Unit)
+            }
+
+            for (chunk in pendingOps.chunked(450)) {
+                val batch = db.batch()
+                for ((annId, alreadyExists) in chunk) {
+                    val docRef = readCol.document(annId)
+                    if (!alreadyExists) {
+                        batch.set(
+                            docRef,
+                            mapOf(
+                                "userId" to uid,
+                                "announcementId" to annId,
+                                "isRead" to true,
+                                "readAt" to FieldValue.serverTimestamp(),
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    } else {
+                        batch.update(
+                            docRef,
+                            mapOf(
+                                "isRead" to true,
+                                "readAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                batch.commit().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveFcmToken(
+        userId: String,
+        token: String,
+        appVersion: String,
+        topics: List<String>
+    ): Result<Unit> {
+        val cleanToken = token.trim()
+        if (cleanToken.length < 10) return Result.success(Unit)
+        val tokenId = sha256Prefix(cleanToken)
+        val docPath = "users/$userId/fcmTokens/$tokenId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId)
+            val docRef = db.collection("users").document(uid)
+                .collection("fcmTokens").document(tokenId)
+            val existing = docRef.get().await()
+            val cleanTopics = topics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(20)
+            if (existing.exists()) {
+                docRef.update(
+                    mapOf(
+                        "token" to cleanToken.take(512),
+                        "platform" to "android",
+                        "appVersion" to appVersion.trim().take(40),
+                        "topics" to cleanTopics,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "token" to cleanToken.take(512),
+                        "platform" to "android",
+                        "appVersion" to appVersion.trim().take(40),
+                        "topics" to cleanTopics,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    private fun sha256Prefix(raw: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return bytes.take(16).joinToString("") { "%02x".format(it) }
     }
 
     private fun logStreamError(

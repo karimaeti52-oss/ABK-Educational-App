@@ -37,13 +37,13 @@ export function isValidB2Region(region) {
 
 export function resolveB2Config(env) {
   const endpoint = String(env?.B2_ENDPOINT || '').trim().replace(/\/+$/, '');
-  const explicitRegion = String(env?.B2_REGION || '').trim();
+  const explicitRegion = String(env?.B2_REGION || '').trim().toLowerCase();
   const region = explicitRegion || deriveB2RegionFromEndpoint(endpoint);
   const bucketName = String(env?.B2_BUCKET_NAME || '').trim();
   const accessKeyId = String(env?.B2_KEY_ID || '').trim();
   const secretAccessKey = String(env?.B2_APPLICATION_KEY || '').trim();
   const derivedRegion = deriveB2RegionFromEndpoint(endpoint);
-  const regionMatchesEndpoint = !derivedRegion || derivedRegion === region.toLowerCase();
+  const regionMatchesEndpoint = !derivedRegion || derivedRegion === region;
   const valid =
     isValidB2Endpoint(endpoint) &&
     isValidB2Region(region) &&
@@ -54,17 +54,57 @@ export function resolveB2Config(env) {
   return { valid, endpoint, region, bucketName, accessKeyId, secretAccessKey };
 }
 
+export function diagnoseB2Config(env) {
+  const endpoint = String(env?.B2_ENDPOINT || '').trim().replace(/\/+$/, '');
+  const explicitRegion = String(env?.B2_REGION || '').trim().toLowerCase();
+  const derivedRegion = deriveB2RegionFromEndpoint(endpoint);
+  const region = explicitRegion || derivedRegion;
+  const bucketName = String(env?.B2_BUCKET_NAME || '').trim();
+  const hasKeyId = String(env?.B2_KEY_ID || '').trim().length > 0;
+  const hasApplicationKey = String(env?.B2_APPLICATION_KEY || '').trim().length > 0;
+  const rawFlag =
+    env?.B2_ENABLED === undefined || env?.B2_ENABLED === null || String(env.B2_ENABLED).trim() === ''
+      ? 'auto'
+      : String(env.B2_ENABLED).trim().toLowerCase();
+
+  const missingVars = [];
+  const invalidVars = [];
+  if (!endpoint) missingVars.push('B2_ENDPOINT');
+  else if (!isValidB2Endpoint(endpoint)) invalidVars.push('B2_ENDPOINT');
+
+  if (!region) missingVars.push('B2_REGION');
+  else if (!isValidB2Region(region) || (derivedRegion && derivedRegion !== region)) invalidVars.push('B2_REGION');
+
+  if (!bucketName) missingVars.push('B2_BUCKET_NAME');
+  else if (!isValidB2BucketName(bucketName)) invalidVars.push('B2_BUCKET_NAME');
+
+  if (!hasKeyId) missingVars.push('B2_KEY_ID');
+  if (!hasApplicationKey) missingVars.push('B2_APPLICATION_KEY');
+
+  return {
+    valid: missingVars.length === 0 && invalidVars.length === 0,
+    enabledFlag: rawFlag !== 'false',
+    region: isValidB2Region(region) ? region : '',
+    hasEndpoint: Boolean(endpoint),
+    hasBucketName: Boolean(bucketName),
+    hasKeyId,
+    hasApplicationKey,
+    missingVars,
+    invalidVars,
+  };
+}
+
 export function hasB2Credentials(env) {
   return resolveB2Config(env).valid;
 }
 
-function encodeRfc3986(value) {
+export function encodeRfc3986(value) {
   return encodeURIComponent(String(value)).replace(/[!'()*]/g, (c) =>
     `%${c.charCodeAt(0).toString(16).toUpperCase()}`
   );
 }
 
-function encodeS3KeySegments(objectKey) {
+export function encodeS3KeySegments(objectKey) {
   return String(objectKey)
     .split('/')
     .map((seg) => encodeRfc3986(seg))
@@ -86,8 +126,8 @@ async function sha256Hex(data) {
       ? encoder.encode(data)
       : data instanceof ArrayBuffer
         ? new Uint8Array(data)
-        : data instanceof Uint8Array
-          ? data
+        : ArrayBuffer.isView(data)
+          ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
           : new Uint8Array(0);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return toHex(digest);
@@ -120,11 +160,19 @@ function formatAmzDate(date = new Date()) {
   return { amzDate, dateStamp: amzDate.slice(0, 8) };
 }
 
-function buildCanonicalQueryString(urlObj) {
+export function buildCanonicalQueryString(urlObj) {
   const pairs = [];
   for (const [k, v] of urlObj.searchParams.entries()) {
     pairs.push([encodeRfc3986(k), encodeRfc3986(v)]);
   }
+  pairs.sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1));
+  return pairs.map(([k, v]) => `${k}=${v}`).join('&');
+}
+
+function buildCanonicalQueryFromParams(params) {
+  const pairs = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null)
+    .map(([k, v]) => [encodeRfc3986(k), encodeRfc3986(v)]);
   pairs.sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1));
   return pairs.map(([k, v]) => `${k}=${v}`).join('&');
 }
@@ -244,9 +292,10 @@ export async function signS3PresignedGetUrl({
   const signatureBytes = await hmacSha256Raw(signingKey, stringToSign);
   const signatureHex = toHex(signatureBytes);
 
-  urlObj.searchParams.set('X-Amz-Signature', signatureHex);
+  // Build final URL using strict RFC 3986 encoding (%20 instead of +) so query bytes match canonicalQuery 100%
+  const signedUrl = `${urlObj.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signatureHex}`;
   return {
-    signedUrl: urlObj.toString(),
+    signedUrl,
     expiresInSec: clampedExpires,
     expiresAt: new Date(now.getTime() + clampedExpires * 1000).toISOString(),
   };
@@ -308,13 +357,66 @@ export function buildCompleteMultipartXml(parts) {
   return `<CompleteMultipartUpload>${items}</CompleteMultipartUpload>`;
 }
 
+function sanitizeHeaderAsciiValue(value, maxLen = 120) {
+  return String(value || '')
+    .replace(/[\r\n\0]/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function encodeMetadataHeaderValue(value) {
+  const cleaned = sanitizeHeaderAsciiValue(value, 120);
+  if (!cleaned) return '';
+  if (/^[\x20-\x7E]+$/.test(cleaned)) {
+    return cleaned;
+  }
+  return `utf8:${encodeURIComponent(cleaned).slice(0, 240)}`;
+}
+
+function decodeMetadataHeaderValue(rawValue) {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('utf8:')) {
+    try {
+      return decodeURIComponent(trimmed.slice('utf8:'.length));
+    } catch {
+      return trimmed.slice('utf8:'.length);
+    }
+  }
+  return trimmed;
+}
+
 function normalizeMetadataHeaders(customMetadata = {}) {
   const out = {};
-  if (customMetadata.accessLevel) out['x-amz-meta-access-level'] = String(customMetadata.accessLevel);
-  if (customMetadata.mediaKind) out['x-amz-meta-media-kind'] = String(customMetadata.mediaKind);
-  if (customMetadata.uploadedBy) out['x-amz-meta-uploaded-by'] = String(customMetadata.uploadedBy);
-  if (customMetadata.originalName) out['x-amz-meta-original-name'] = String(customMetadata.originalName);
+  if (customMetadata.accessLevel) out['x-amz-meta-access-level'] = sanitizeHeaderAsciiValue(customMetadata.accessLevel, 40);
+  if (customMetadata.mediaKind) out['x-amz-meta-media-kind'] = sanitizeHeaderAsciiValue(customMetadata.mediaKind, 40);
+  if (customMetadata.uploadedBy) out['x-amz-meta-uploaded-by'] = sanitizeHeaderAsciiValue(customMetadata.uploadedBy, 128);
+  if (customMetadata.originalName) {
+    const encodedName = encodeMetadataHeaderValue(customMetadata.originalName);
+    if (encodedName) out['x-amz-meta-original-name'] = encodedName;
+  }
   return out;
+}
+
+async function buildB2HttpError(operation, res) {
+  let code = '';
+  let message = '';
+  try {
+    const text = (await res.text()).slice(0, 4096);
+    if (text && /<Error>/i.test(text)) {
+      code = extractFirstTag(text, 'Code');
+      message = extractFirstTag(text, 'Message');
+    }
+  } catch {
+    // Ignore body read failures
+  }
+  const detailParts = [`Backblaze B2 ${operation} failed (${res.status})`];
+  if (code) detailParts.push(code);
+  if (message) detailParts.push(message);
+  const err = new Error(detailParts.join(': '));
+  err.status = res.status;
+  err.s3Code = code || undefined;
+  return err;
 }
 
 export function createB2S3Client(env, fetchImpl = fetch) {
@@ -330,8 +432,8 @@ export function createB2S3Client(env, fetchImpl = fetch) {
       bodyBytes = encoder.encode(body);
     } else if (body instanceof ArrayBuffer) {
       bodyBytes = new Uint8Array(body);
-    } else if (body instanceof Uint8Array) {
-      bodyBytes = body;
+    } else if (ArrayBuffer.isView(body)) {
+      bodyBytes = new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
     }
 
     const signedHeaders = await signS3Request({
@@ -369,17 +471,18 @@ export function createB2S3Client(env, fetchImpl = fetch) {
       let fileCount = 0;
 
       while (true) {
-        const qs = new URLSearchParams({
+        const params = {
           'list-type': '2',
           'max-keys': '1000',
-        });
+        };
         if (continuationToken) {
-          qs.set('continuation-token', continuationToken);
+          params['continuation-token'] = continuationToken;
         }
-        const listUrl = `${endpoint}/${encodeURIComponent(bucketName)}/?${qs.toString()}`;
+        const canonicalQuery = buildCanonicalQueryFromParams(params);
+        const listUrl = `${endpoint}/${encodeURIComponent(bucketName)}/?${canonicalQuery}`;
         const res = await signedFetch('GET', listUrl);
         if (!res.ok) {
-          throw new Error(`Backblaze B2 ListObjectsV2 failed (${res.status})`);
+          throw await buildB2HttpError('ListObjectsV2', res);
         }
         const xml = await res.text();
         const parsed = parseListObjectsV2Xml(xml);
@@ -400,7 +503,7 @@ export function createB2S3Client(env, fetchImpl = fetch) {
       const res = await signedFetch('HEAD', objectUrl(objectKey));
       if (res.status === 404) return null;
       if (!res.ok) {
-        throw new Error(`Backblaze B2 HeadObject failed (${res.status})`);
+        throw await buildB2HttpError('HeadObject', res);
       }
       return {
         key: objectKey,
@@ -412,7 +515,7 @@ export function createB2S3Client(env, fetchImpl = fetch) {
           accessLevel: res.headers.get('x-amz-meta-access-level') || '',
           mediaKind: res.headers.get('x-amz-meta-media-kind') || '',
           uploadedBy: res.headers.get('x-amz-meta-uploaded-by') || '',
-          originalName: res.headers.get('x-amz-meta-original-name') || '',
+          originalName: decodeMetadataHeaderValue(res.headers.get('x-amz-meta-original-name') || ''),
         },
         etag: res.headers.get('etag') || undefined,
       };
@@ -439,7 +542,7 @@ export function createB2S3Client(env, fetchImpl = fetch) {
         body: bodyBytes,
       });
       if (!res.ok) {
-        throw new Error(`Backblaze B2 PutObject failed (${res.status})`);
+        throw await buildB2HttpError('PutObject', res);
       }
       return {
         key: objectKey,
@@ -457,7 +560,7 @@ export function createB2S3Client(env, fetchImpl = fetch) {
         headers,
       });
       if (!res.ok) {
-        throw new Error(`Backblaze B2 CreateMultipartUpload failed (${res.status})`);
+        throw await buildB2HttpError('CreateMultipartUpload', res);
       }
       const xml = await res.text();
       const { uploadId } = parseCreateMultipartXml(xml);
@@ -468,12 +571,15 @@ export function createB2S3Client(env, fetchImpl = fetch) {
     },
 
     async uploadPart(objectKey, uploadId, partNumber, bodyBytes) {
-      const query = `?partNumber=${encodeURIComponent(String(partNumber))}&uploadId=${encodeURIComponent(uploadId)}`;
+      const query = `?${buildCanonicalQueryFromParams({
+        partNumber: String(partNumber),
+        uploadId,
+      })}`;
       const res = await signedFetch('PUT', objectUrl(objectKey, query), {
         body: bodyBytes,
       });
       if (!res.ok) {
-        throw new Error(`Backblaze B2 UploadPart failed (${res.status})`);
+        throw await buildB2HttpError('UploadPart', res);
       }
       const etag = res.headers.get('etag') || '';
       if (!etag) {
@@ -484,13 +590,13 @@ export function createB2S3Client(env, fetchImpl = fetch) {
 
     async completeMultipartUpload(objectKey, uploadId, parts) {
       const xmlBody = buildCompleteMultipartXml(parts);
-      const query = `?uploadId=${encodeURIComponent(uploadId)}`;
+      const query = `?${buildCanonicalQueryFromParams({ uploadId })}`;
       const res = await signedFetch('POST', objectUrl(objectKey, query), {
         headers: { 'Content-Type': 'application/xml' },
         body: xmlBody,
       });
       if (!res.ok) {
-        throw new Error(`Backblaze B2 CompleteMultipartUpload failed (${res.status})`);
+        throw await buildB2HttpError('CompleteMultipartUpload', res);
       }
       const responseXml = await res.text();
       if (/<Error>/i.test(responseXml)) {
@@ -506,10 +612,10 @@ export function createB2S3Client(env, fetchImpl = fetch) {
     },
 
     async abortMultipartUpload(objectKey, uploadId) {
-      const query = `?uploadId=${encodeURIComponent(uploadId)}`;
+      const query = `?${buildCanonicalQueryFromParams({ uploadId })}`;
       const res = await signedFetch('DELETE', objectUrl(objectKey, query));
       if (!res.ok && res.status !== 404) {
-        throw new Error(`Backblaze B2 AbortMultipartUpload failed (${res.status})`);
+        throw await buildB2HttpError('AbortMultipartUpload', res);
       }
       return true;
     },
@@ -517,7 +623,7 @@ export function createB2S3Client(env, fetchImpl = fetch) {
     async deleteObject(objectKey) {
       const res = await signedFetch('DELETE', objectUrl(objectKey));
       if (!res.ok && res.status !== 404) {
-        throw new Error(`Backblaze B2 DeleteObject failed (${res.status})`);
+        throw await buildB2HttpError('DeleteObject', res);
       }
       return true;
     },

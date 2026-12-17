@@ -454,6 +454,11 @@ data class Announcement(
     val published: Boolean = true,
     val status: String = PublishStatus.PUBLISHED.name,
     val deletedAt: Timestamp? = null,
+    val pushStatus: String? = null,
+    val pushSentCount: Long? = null,
+    val pushFailedCount: Long? = null,
+    val pushError: String? = null,
+    val pushDispatchedAt: Timestamp? = null,
     val createdBy: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -503,5 +508,7 @@ data class ReadAnnouncement(
     @DocumentId val id: String = "",
     val userId: String = "",
     val announcementId: String = "",
+    val isRead: Boolean = true,
+    @ServerTimestamp val readAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null
 )

@@ -856,3 +856,76 @@ test('B2-only Worker passes verifyWorkerHealth, auto-selects b2 when storageProv
   );
 });
 
+test('verifyWorkerHealth detects default Cloudflare starter Worker "Hello world" response clearly', async () => {
+  await assert.rejects(
+    () =>
+      verifyWorkerHealth({
+        workerBaseUrl: 'https://abk-educational-app.karimaeti07.workers.dev',
+        fetchImpl: async () => new Response('Hello world', { status: 200, headers: { 'content-type': 'text/plain' } }),
+      }),
+    (err: unknown) =>
+      err instanceof R2UploadError &&
+      err.code === 'WORKER_UNREACHABLE' &&
+      err.message.includes('Hello world')
+  );
+});
+
+test('buildMultiProviderStorageSummary supports standalone verified Backblaze B2 without R2 binding', async () => {
+  const { buildMultiProviderStorageSummary, resolveR2StorageLimits } = await import('./r2Upload.ts');
+  const limits = resolveR2StorageLimits({
+    r2StorageLimitGb: 10,
+    b2StorageLimitGb: 10,
+    b2Enabled: true,
+    primaryStorageProvider: 'b2',
+  });
+  const summary = buildMultiProviderStorageSummary({
+    limits,
+    r2Quota: {
+      provider: 'backblaze-b2',
+      primaryProvider: 'b2',
+      verified: true,
+      r2Bound: false,
+      b2Bound: true,
+      usedBytes: 5120,
+      totalLimitBytes: 10 * 1024 * 1024 * 1024,
+      remainingBytes: 10 * 1024 * 1024 * 1024 - 5120,
+      usedPercent: 0,
+      nearLimit: false,
+      fileCount: 3,
+      limits,
+      r2: {
+        provider: 'cloudflare-r2',
+        verified: false,
+        bound: false,
+        usedBytes: 0,
+        allocatedLimitBytes: 10 * 1024 * 1024 * 1024,
+        activeLimitBytes: 0,
+        remainingBytes: 0,
+        usedPercent: 0,
+        nearLimit: false,
+        fileCount: 0,
+      },
+      b2: {
+        provider: 'backblaze-b2',
+        enabled: true,
+        verified: true,
+        workerConfigured: true,
+        usedBytes: 5120,
+        allocatedLimitBytes: 10 * 1024 * 1024 * 1024,
+        activeLimitBytes: 10 * 1024 * 1024 * 1024,
+        remainingBytes: 10 * 1024 * 1024 * 1024 - 5120,
+        fileCount: 3,
+      },
+    },
+  });
+
+  assert.equal(summary.b2.enabled, true);
+  assert.equal(summary.b2.verified, true);
+  assert.equal(summary.b2.usedBytes, 5120);
+  assert.equal(summary.b2.fileCount, 3);
+  assert.equal(summary.r2.verified, false);
+  assert.equal(summary.verifiedActiveTotalBytes, 10 * 1024 * 1024 * 1024);
+  assert.equal(summary.totalUsedBytes, 5120);
+});
+
+

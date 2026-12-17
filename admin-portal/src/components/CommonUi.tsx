@@ -113,7 +113,7 @@ export function AssetUrlOrUploadInput({
   platformConfig,
   quotaStatus,
   accessLevel,
-  defaultProvider = 'b2',
+  defaultProvider = 'r2',
   onUploadedMeta,
   onToast,
 }: {
@@ -132,8 +132,12 @@ export function AssetUrlOrUploadInput({
   onUploadedMeta?: (meta: R2UploadResult) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }) {
+  const initialDefaultProvider: StorageProviderId =
+    platformConfig?.primaryStorageProvider === 'b2' || platformConfig?.b2Enabled === true
+      ? 'b2'
+      : defaultProvider;
   const [phase, setPhase] = useState<UploadPhase>('idle');
-  const [selectedProvider, setSelectedProvider] = useState<StorageProviderId>(defaultProvider);
+  const [selectedProvider, setSelectedProvider] = useState<StorageProviderId>(initialDefaultProvider);
   const [liveHealth, setLiveHealth] = useState<WorkerHealthCheckResult | null>(() =>
     peekCachedWorkerHealthStatus(platformConfig)
   );
@@ -151,12 +155,19 @@ export function AssetUrlOrUploadInput({
 
   const activeUploadRef = useRef<ActiveR2UploadController | null>(null);
   const lastFileRef = useRef<File | null>(null);
+  const userPickedProviderRef = useRef(false);
 
   const isBusy = phase === 'checking' || phase === 'uploading' || phase === 'completing';
   const limits = resolveR2StorageLimits(platformConfig);
   const workerUrlStatus = resolveActiveR2WorkerUrlStatus(platformConfig);
   const workerConfigured = workerUrlStatus.valid;
   const effectiveQuota = quotaStatus ?? peekCachedR2QuotaStatus(platformConfig);
+
+  useEffect(() => {
+    if (userPickedProviderRef.current) return;
+    const preferred = resolvePreferredStorageProvider(effectiveQuota, liveHealth, initialDefaultProvider);
+    setSelectedProvider(preferred);
+  }, [effectiveQuota, liveHealth, initialDefaultProvider]);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,11 +185,6 @@ export function AssetUrlOrUploadInput({
       .then((h) => {
         if (!cancelled && h) {
           setLiveHealth(h);
-          setSelectedProvider((prev) =>
-            prev === defaultProvider
-              ? resolvePreferredStorageProvider(effectiveQuota, h, defaultProvider)
-              : prev
-          );
         }
       })
       .catch(() => {
@@ -187,18 +193,18 @@ export function AssetUrlOrUploadInput({
     return () => {
       cancelled = true;
     };
-  }, [workerConfigured, workerUrlStatus.normalizedUrl, effectiveQuota, defaultProvider]);
+  }, [workerConfigured, workerUrlStatus.normalizedUrl, effectiveQuota]);
 
   const b2Ready = effectiveQuota
     ? Boolean(effectiveQuota.b2?.enabled === true && effectiveQuota.b2?.verified === true)
     : liveHealth
       ? Boolean(liveHealth.b2Enabled)
-      : true;
+      : Boolean(platformConfig?.b2Enabled === true || platformConfig?.primaryStorageProvider === 'b2');
   const r2Ready = effectiveQuota
     ? Boolean(effectiveQuota.r2Bound === true)
     : liveHealth
       ? Boolean(liveHealth.r2Bound)
-      : true;
+      : platformConfig?.primaryStorageProvider !== 'b2';
   const effectiveProvider: StorageProviderId =
     selectedProvider === 'b2'
       ? b2Ready || !r2Ready
@@ -207,6 +213,11 @@ export function AssetUrlOrUploadInput({
       : r2Ready || !b2Ready
         ? 'r2'
         : 'b2';
+  const b2IsPrimary =
+    effectiveQuota?.primaryProvider === 'b2' ||
+    liveHealth?.primaryProvider === 'b2' ||
+    platformConfig?.primaryStorageProvider === 'b2' ||
+    (b2Ready && !r2Ready);
   const providerDisplayName = effectiveProvider === 'b2' ? 'Backblaze B2' : 'Cloudflare R2';
   const resolvedAccessLevel: MediaAccessLevel =
     accessLevel ?? (folderPath.trim().toLowerCase() === 'branding' ? 'public' : 'private');
@@ -346,19 +357,22 @@ export function AssetUrlOrUploadInput({
           {workerConfigured && (
             <select
               value={effectiveProvider}
-              onChange={(e) => setSelectedProvider(e.target.value as StorageProviderId)}
+              onChange={(e) => {
+                userPickedProviderRef.current = true;
+                setSelectedProvider(e.target.value as StorageProviderId);
+              }}
               disabled={isBusy}
               className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700"
               aria-label="مزود التخزين"
             >
               <option value="b2" disabled={!b2Ready}>
                 {b2Ready
-                  ? `Backblaze B2 (الأساسي • ${limits.b2StorageLimitGb} GB)`
-                  : 'Backblaze B2 (غير مربوط في Worker)'}
+                  ? `Backblaze B2 (${b2IsPrimary ? 'الأساسي' : 'إضافي'} • ${limits.b2StorageLimitGb} GB)`
+                  : 'Backblaze B2 (معطّل / غير مربوط)'}
               </option>
               <option value="r2" disabled={!r2Ready}>
                 {r2Ready
-                  ? `Cloudflare R2 (ثانوي • ${limits.r2StorageLimitGb} GB)`
+                  ? `Cloudflare R2 (${b2IsPrimary ? 'ثانوي' : 'الأساسي'} • ${limits.r2StorageLimitGb} GB)`
                   : 'Cloudflare R2 (غير مربوط)'}
               </option>
             </select>

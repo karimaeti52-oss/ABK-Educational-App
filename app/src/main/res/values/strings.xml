@@ -31,4 +31,7 @@
     <string name="update_available_title">يتوفر تحديث جديد لمداد التعليمية</string>
     <string name="update_mandatory_title">تحديث إلزامي للاستمرار</string>
     <string name="update_latest_version">أنت تستخدم أحدث إصدار من مداد التعليمية</string>
+    <string name="default_notification_channel_id" translatable="false">midad_announcements_v2</string>
+    <string name="notification_channel_name">إعلانات وتنبيهات مداد التعليمية</string>
+    <string name="notification_channel_desc">تنبيهات الدروس الجديدة والملفات والإعلانات الفورية من منصة مداد التعليمية</string>
 </resources>

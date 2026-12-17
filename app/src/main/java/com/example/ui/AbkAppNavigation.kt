@@ -1,7 +1,11 @@
 package com.example.ui
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -70,6 +74,7 @@ import coil.Coil
 import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.firebase.ensureFirebaseInitialized
 import com.example.data.firebase.signOutUser
@@ -107,6 +112,7 @@ import com.example.update.AppUpdateState
 import com.example.util.NetworkMonitor
 import com.example.util.NotificationHelper
 import com.example.util.PdfCacheManager
+import com.example.util.ReadAnnouncementsLocalStore
 import com.example.util.UrlUtils
 import com.example.viewmodel.AdminViewModel
 import com.example.viewmodel.MainViewModel
@@ -117,6 +123,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.firestore.persistentCacheSettings
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
@@ -229,7 +236,9 @@ fun AbkAppNavigation(
     auth: FirebaseAuth? = null,
     darkTheme: Boolean = isSystemInDarkTheme(),
     themeMode: ThemePreferenceMode = ThemePreferenceMode.SYSTEM,
-    onThemeModeChange: (ThemePreferenceMode) -> Unit = {}
+    onThemeModeChange: (ThemePreferenceMode) -> Unit = {},
+    pendingDeepLink: NotificationHelper.NotificationDeepLink? = null,
+    onConsumeDeepLink: () -> Unit = {}
 ) {
     val context = LocalContext.current
     LaunchedEffect(context) {
@@ -280,7 +289,9 @@ fun AbkAppNavigation(
                 firebaseUser = user,
                 darkTheme = darkTheme,
                 themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange
+                onThemeModeChange = onThemeModeChange,
+                pendingDeepLink = pendingDeepLink,
+                onConsumeDeepLink = onConsumeDeepLink
             )
         }
     }
@@ -291,10 +302,15 @@ private fun AuthenticatedAbkApp(
     firebaseUser: FirebaseUser,
     darkTheme: Boolean,
     themeMode: ThemePreferenceMode,
-    onThemeModeChange: (ThemePreferenceMode) -> Unit
+    onThemeModeChange: (ThemePreferenceMode) -> Unit,
+    pendingDeepLink: NotificationHelper.NotificationDeepLink?,
+    onConsumeDeepLink: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val readLocalStore = remember(context) {
+        ReadAnnouncementsLocalStore(context.applicationContext)
+    }
     val credentialManager = remember {
         runCatching { CredentialManager.create(context) }.getOrNull()
     }
@@ -328,11 +344,36 @@ private fun AuthenticatedAbkApp(
                     currentUserId = firebaseUser.uid,
                     currentUserEmail = firebaseUser.email,
                     isEmailVerified = firebaseUser.isEmailVerified,
-                    firebaseUser = firebaseUser
+                    firebaseUser = firebaseUser,
+                    readLocalStore = ReadAnnouncementsLocalStore(app.applicationContext)
                 )
             }
         }
     )
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    LaunchedEffect(firebaseUser.uid) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationHelper.hasNotificationPermission(context) &&
+            !readLocalStore.wasPermissionPrompted()
+        ) {
+            readLocalStore.setPermissionPrompted()
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val messaging = runCatching { FirebaseMessaging.getInstance() }.getOrNull()
+        if (messaging != null) {
+            runCatching {
+                messaging.subscribeToTopic(NotificationHelper.TOPIC_STUDENTS_ALL).await()
+            }
+            val token = runCatching { messaging.token.await() }.getOrNull()
+            if (!token.isNullOrBlank()) {
+                mainViewModel.registerFcmToken(token, BuildConfig.VERSION_NAME)
+            }
+        }
+    }
 
     val userProfile by mainViewModel.userProfile.collectAsStateWithLifecycle()
     val isAdmin by mainViewModel.isAdmin.collectAsStateWithLifecycle()
@@ -408,12 +449,17 @@ private fun AuthenticatedAbkApp(
             } else {
                 val newlyAdded = announcements.filter { it.id !in previous && it.id !in readIds }
                 newlyAdded.take(2).forEach { ann ->
-                    NotificationHelper.showAnnouncementNotification(
-                        context = context,
-                        notificationId = ann.id.hashCode(),
-                        title = ann.title,
-                        body = ann.body
-                    )
+                    if (!readLocalStore.wasNotificationShown(firebaseUser.uid, ann.id)) {
+                        readLocalStore.markNotificationShown(firebaseUser.uid, ann.id)
+                        NotificationHelper.showAnnouncementNotification(
+                            context = context,
+                            notificationId = ann.id.hashCode(),
+                            title = ann.title,
+                            body = ann.body,
+                            announcementId = ann.id,
+                            subjectId = ann.subjectId
+                        )
+                    }
                 }
                 knownAnnouncementIds = currentIds
             }
@@ -434,6 +480,23 @@ private fun AuthenticatedAbkApp(
         }
 
         val navController = rememberNavController()
+        LaunchedEffect(pendingDeepLink, firebaseUser.uid) {
+            val deepLink = pendingDeepLink ?: return@LaunchedEffect
+            deepLink.announcementId?.let { annId ->
+                mainViewModel.markAnnouncementRead(annId)
+            }
+            val targetSubject = deepLink.subjectId
+            if (!targetSubject.isNullOrBlank()) {
+                navController.navigate(NavRoutes.subjectDetail(targetSubject)) {
+                    launchSingleTop = true
+                }
+            } else if (deepLink.openNotifications) {
+                navController.navigate(NavRoutes.NOTIFICATIONS) {
+                    launchSingleTop = true
+                }
+            }
+            onConsumeDeepLink()
+        }
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backStackEntry?.destination?.route
 
@@ -1075,7 +1138,7 @@ private fun TabIconWithBadge(
     }
 }
 
-private fun resolveAbkFirestore(app: Application): FirebaseFirestore {
+internal fun resolveAbkFirestore(app: Application): FirebaseFirestore {
     val dbId = runCatching { app.getString(R.string.firestore_database_id) }
         .getOrNull()
         ?.takeIf { it.isNotBlank() }

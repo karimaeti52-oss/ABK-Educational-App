@@ -3,11 +3,13 @@ main = "src/index.js"
 compatibility_date = "2025-02-01"
 workers_dev = true
 
-# Legacy Cloudflare R2 binding (optional fallback so old /files/* URLs keep resolving).
-# Backblaze B2 is the primary storage provider and works even if [[r2_buckets]] is removed/unbound.
-[[r2_buckets]]
-binding = "MEDIA_BUCKET"
-bucket_name = "midad-edu-media"
+# Optional legacy Cloudflare R2 binding:
+# Leave commented out when deploying Backblaze B2-only so `wrangler deploy` succeeds
+# even if R2 is not activated on the Cloudflare account.
+# Uncomment ONLY if you have an active R2 bucket named `midad-edu-media` for legacy `/files/*` reads.
+# [[r2_buckets]]
+# binding = "MEDIA_BUCKET"
+# bucket_name = "midad-edu-media"
 
 [vars]
 FIREBASE_PROJECT_ID = "gen-lang-client-0343268738"
@@ -20,11 +22,14 @@ DEFAULT_MAX_IMAGE_MB = "20"
 DEFAULT_R2_LIMIT_GB = "10"
 DEFAULT_TOTAL_LIMIT_GB = "10"
 DEFAULT_B2_LIMIT_GB = "10"
-B2_ENABLED = "false"
-# Backblaze B2 (Primary Storage) & optional SUPER_ADMIN_EMAIL must be configured via `npx wrangler secret put`:
+B2_ENABLED = "true"
+B2_BUCKET_NAME = "midad-edu-media-2026"
+B2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
+B2_REGION = "us-east-005"
+# Secrets MUST stay in Cloudflare Worker Secrets (`npx wrangler secret put`), NEVER in wrangler.toml:
 # - B2_KEY_ID
 # - B2_APPLICATION_KEY
-# - B2_BUCKET_NAME      (midad-edu-media-2026)
-# - B2_ENDPOINT         (https://s3.us-east-005.backblazeb2.com)
-# - B2_REGION           (optional; auto-derived from B2_ENDPOINT as us-east-005)
-# - SUPER_ADMIN_EMAIL   (optional bootstrap email fallback; primary RBAC uses custom claim `abkRole` and `/admins/{uid}`)
+# - SUPER_ADMIN_EMAIL (optional bootstrap fallback; primary RBAC uses `abkRole` claim and `/admins/{uid}`)
+#
+# Deploy command to update the existing `abk-educational-app` Worker that already holds B2 secrets:
+#   npx wrangler deploy --name abk-educational-app --keep-vars

@@ -1505,3 +1505,96 @@ test("platformConfig/main storage settings allow only active SUPER_ADMIN, suppor
     })
   );
 });
+
+test("Persistent readAnnouncements update, FCM tokens CRUD/isolation, and announcement push fields", async () => {
+  const admDb = adminContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(STUDENT_ALICE, { email: "alice@example.com", email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext(STUDENT_BOB, { email: "bob@example.com", email_verified: true }).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  await assertSucceeds(
+    admDb.collection("announcements").doc("ann_push_1").set({
+      title: "درس جديد في الفيزياء",
+      body: "تمت إضافة شرح جديد",
+      category: "NEW_LESSON",
+      pinned: true,
+      published: true,
+      status: "PUBLISHED",
+      pushStatus: "PENDING",
+      createdBy: ADMIN_UID,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    admDb.collection("announcements").doc("ann_push_1").update({
+      pushStatus: "SENT",
+      pushSentCount: 12,
+      pushFailedCount: 0,
+      pushDispatchedAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+
+  // Read announcement: student creates with isRead/readAt, can update readAt/isRead idempotently, Bob is blocked
+  await assertSucceeds(
+    aliceDb.collection("users").doc(STUDENT_ALICE).collection("readAnnouncements").doc("ann_push_1").set({
+      userId: STUDENT_ALICE,
+      announcementId: "ann_push_1",
+      isRead: true,
+      readAt: now,
+      createdAt: now,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(STUDENT_ALICE).collection("readAnnouncements").doc("ann_push_1").update({
+      isRead: true,
+      readAt: new Date(Date.now() - 300),
+    })
+  );
+  await assertFails(
+    bobDb.collection("users").doc(STUDENT_ALICE).collection("readAnnouncements").doc("ann_push_1").set({
+      userId: STUDENT_ALICE,
+      announcementId: "ann_push_1",
+      isRead: true,
+      readAt: now,
+      createdAt: now,
+    })
+  );
+
+  // FCM tokens: Alice can register/update own Android token; Bob cannot read/write Alice's tokens; Admin can list
+  await assertSucceeds(
+    aliceDb.collection("users").doc(STUDENT_ALICE).collection("fcmTokens").doc("tok_hash_1").set({
+      userId: STUDENT_ALICE,
+      token: "fcm_valid_device_token_1234567890",
+      platform: "android",
+      appVersion: "2.3.0",
+      topics: ["midad_students_all"],
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(STUDENT_ALICE).collection("fcmTokens").doc("tok_hash_1").update({
+      topics: ["midad_students_all"],
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+  await assertFails(
+    bobDb.collection("users").doc(STUDENT_ALICE).collection("fcmTokens").doc("tok_hash_1").get()
+  );
+  await assertFails(
+    bobDb.collection("users").doc(STUDENT_ALICE).collection("fcmTokens").doc("tok_hack").set({
+      userId: STUDENT_ALICE,
+      token: "fcm_spoofed_device_token_123456",
+      platform: "android",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    admDb.collection("users").doc(STUDENT_ALICE).collection("fcmTokens").get()
+  );
+});
+

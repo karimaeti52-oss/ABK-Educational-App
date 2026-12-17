@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,12 +28,15 @@ import com.example.util.NotificationHelper
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var pendingNotificationDeepLink by mutableStateOf<NotificationHelper.NotificationDeepLink?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         ensureFirebaseInitialized(applicationContext)
         NotificationHelper.ensureChannel(this)
+        pendingNotificationDeepLink = NotificationHelper.extractDeepLink(intent)
         setContent {
             val scope = rememberCoroutineScope()
             val themeMode by ThemePreferences
@@ -54,7 +58,9 @@ class MainActivity : ComponentActivity() {
                             scope.launch {
                                 ThemePreferences.setThemeMode(applicationContext, nextMode)
                             }
-                        }
+                        },
+                        pendingDeepLink = pendingNotificationDeepLink,
+                        onConsumeDeepLink = { pendingNotificationDeepLink = null }
                     )
                     AnimatedVisibility(
                         visible = showSplashIntro,
@@ -66,6 +72,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        NotificationHelper.extractDeepLink(intent)?.let { deepLink ->
+            pendingNotificationDeepLink = deepLink
         }
     }
 }

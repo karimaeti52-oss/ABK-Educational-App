@@ -3,7 +3,7 @@ import {
   resolveStaffAuthorization,
   verifyReaderNotBanned,
 } from './auth.js';
-import { createB2S3Client, hasB2Credentials } from './b2S3Client.js';
+import { createB2S3Client, diagnoseB2Config, hasB2Credentials } from './b2S3Client.js';
 import {
   buildSafeObjectKey,
   getMaxBytesForKind,
@@ -59,7 +59,10 @@ function buildCorsHeaders(request, env, allowPublicMedia = false) {
   });
 
   if (origin) {
-    if (allowed.includes(origin)) {
+    const isAllowedPreviewOrigin =
+      allowed.includes('https://abk-educational-app.pages.dev') &&
+      /^https:\/\/[a-z0-9-]+\.abk-educational-app\.pages\.dev$/i.test(origin);
+    if (allowed.includes(origin) || isAllowedPreviewOrigin) {
       headers.set('Access-Control-Allow-Origin', origin);
     } else if (allowPublicMedia && allowed.length === 0) {
       headers.set('Access-Control-Allow-Origin', origin);
@@ -82,7 +85,7 @@ function extractBearerToken(request) {
   return token || null;
 }
 
-function resolveProviderParam(rawValue, defaultProvider = 'b2') {
+function resolveProviderParam(rawValue, defaultProvider = 'r2') {
   const cleaned = rawValue === undefined || rawValue === null ? '' : String(rawValue).trim().toLowerCase();
   if (!cleaned) return defaultProvider;
   if (cleaned === 'r2' || cleaned === 'b2') {
@@ -96,7 +99,7 @@ function getDefaultProvider(env, limits = null) {
   const b2FlagNotFalse = String(env?.B2_ENABLED ?? '').trim().toLowerCase() !== 'false';
   if (hasB2Credentials(env) && b2FlagNotFalse) return 'b2';
   if (env?.MEDIA_BUCKET) return 'r2';
-  return 'b2';
+  return 'r2';
 }
 
 function extractB2KeyFromUrlOrParam(rawKey, rawUrl) {
@@ -128,8 +131,9 @@ function buildPublicMediaUrl(origin, provider, objectKey) {
 }
 
 function isMissingMultipartSessionError(err) {
+  if (err?.status === 404 || err?.s3Code === 'NoSuchUpload') return true;
   const msg = String(err?.message || '');
-  return /not found|NoSuchUpload|aborted|expired/i.test(msg);
+  return /not found|NoSuchUpload|aborted|expired|\(404\)/i.test(msg);
 }
 
 function storageErrorResponse(provider, err, request, env, { allowSessionNotFound = false } = {}) {
@@ -394,6 +398,15 @@ async function handleMediaRead({ request, env, fetchImpl, path, provider }) {
       headers.set('Content-Range', `bytes */${totalSize}`);
       return new Response(null, { status: 416, headers });
     }
+    if (!b2Response.ok) {
+      await b2Response.body?.cancel?.().catch(() => {});
+      return storageErrorResponse(
+        'b2',
+        new Error(`Backblaze B2 GetObject failed (${b2Response.status})`),
+        request,
+        env
+      );
+    }
     if (parsedRange.type === 'partial') {
       headers.set(
         'Content-Range',
@@ -454,6 +467,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           const limits = normalizeEnvLimits(env);
           const r2Bound = Boolean(env?.MEDIA_BUCKET);
           const primaryProvider = getDefaultProvider(env, limits);
+          const b2Diag = diagnoseB2Config(env);
           return jsonResponse(
             {
               ok: true,
@@ -467,6 +481,17 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
               b2Enabled: limits.b2Enabled,
               b2WorkerConfigured: limits.b2WorkerConfigured,
               b2Verified: false,
+              b2ConfigStatus: {
+                valid: b2Diag.valid,
+                enabledFlag: b2Diag.enabledFlag,
+                region: b2Diag.region,
+                hasEndpoint: b2Diag.hasEndpoint,
+                hasBucketName: b2Diag.hasBucketName,
+                hasKeyId: b2Diag.hasKeyId,
+                hasApplicationKey: b2Diag.hasApplicationKey,
+                missingVars: b2Diag.missingVars,
+                invalidVars: b2Diag.invalidVars,
+              },
               limits,
             },
             200,
@@ -534,10 +559,19 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
 
           const requestedExpires = Number(url.searchParams.get('expiresIn') || 300);
           const asAttachment = url.searchParams.get('download') === '1';
-          const originalName = (headObj.customMetadata?.originalName || objectKey.split('/').pop() || 'file')
-            .replace(/["\\\r\n]/g, '_');
+          const rawOriginalName = (
+            headObj.customMetadata?.originalName ||
+            objectKey.split('/').pop() ||
+            'file'
+          )
+            .replace(/["\\\r\n]/g, '_')
+            .trim() || 'file';
+          const asciiFilename = rawOriginalName.replace(/[^\x20-\x7E]/g, '_') || 'download';
+          const isPureAscii = /^[\x20-\x7E]+$/.test(rawOriginalName);
           const responseContentDisposition = asAttachment
-            ? `attachment; filename="${originalName}"`
+            ? isPureAscii
+              ? `attachment; filename="${asciiFilename}"`
+              : `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(rawOriginalName)}`
             : '';
 
           const presigned = await b2Client.getPresignedGetUrl(objectKey, {
@@ -601,6 +635,17 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           } catch (err) {
             b2Error = err?.message || 'فشل التحقق من اتصال Backblaze B2';
           }
+        } else {
+          const b2Diag = diagnoseB2Config(env);
+          if (!b2Diag.enabledFlag) {
+            b2Error = 'متغير B2_ENABLED مضبوط على false في إعدادات Worker.';
+          } else if (b2Diag.missingVars.length > 0 || b2Diag.invalidVars.length > 0) {
+            const issues = [
+              b2Diag.missingVars.length ? `مفقود: ${b2Diag.missingVars.join(', ')}` : '',
+              b2Diag.invalidVars.length ? `غير صالح: ${b2Diag.invalidVars.join(', ')}` : '',
+            ].filter(Boolean);
+            b2Error = `إعدادات Backblaze B2 غير مكتملة في Worker (${issues.join(' | ')}).`;
+          }
         }
 
         const r2ActiveLimitBytes = r2Verified ? r2AllocatedBytes : 0;
@@ -619,7 +664,8 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const combinedFileCount =
           (r2Verified ? r2Usage.fileCount : 0) + (b2EnabledAndVerified ? b2Usage.fileCount : 0);
         const combinedRemainingBytes = Math.max(0, activeTotalLimitBytes - combinedUsedBytes);
-        const primaryProvider = b2EnabledAndVerified || !env?.MEDIA_BUCKET ? 'b2' : 'r2';
+        const primaryProvider =
+          b2EnabledAndVerified || (!env?.MEDIA_BUCKET && limits.b2WorkerConfigured) ? 'b2' : 'r2';
         const primaryRatio = activeTotalLimitBytes > 0 ? combinedUsedBytes / activeTotalLimitBytes : 0;
 
         return jsonResponse(

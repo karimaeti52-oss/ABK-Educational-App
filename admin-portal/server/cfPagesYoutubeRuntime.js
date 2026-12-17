@@ -302,7 +302,12 @@ export async function fetchFirestoreDocWithToken(
 export async function resolveStaffForPagesRequest(
   request,
   env,
-  { fetchImpl = globalThis.fetch, nowSeconds = Math.floor(Date.now() / 1000) } = {}
+  {
+    fetchImpl = globalThis.fetch,
+    nowSeconds = Math.floor(Date.now() / 1000),
+    requiredPermissions = [PERMISSIONS.MANAGE_LESSONS, PERMISSIONS.MANAGE_BLOCKS],
+    insufficientPermissionMessage = 'لا تملك صلاحية إدارة الدروس أو محتوى الفيديوهات لتنفيذ هذا الإجراء.',
+  } = {}
 ) {
   const config = resolvePagesRuntimeConfig(env);
   const origin = request?.headers?.get?.('Origin') || '';
@@ -411,18 +416,17 @@ export async function resolveStaffForPagesRequest(
     teacherId: adminDoc?.teacherId ? String(adminDoc.teacherId) : null,
   };
 
-  const canImport =
-    hasPermission(staff, PERMISSIONS.MANAGE_LESSONS) ||
-    hasPermission(staff, PERMISSIONS.MANAGE_BLOCKS);
-
-  if (!canImport) {
-    return {
-      ok: false,
-      status: 403,
-      error: 'INSUFFICIENT_PERMISSION',
-      message: 'لا تملك صلاحية إدارة الدروس أو محتوى الفيديوهات لتنفيذ هذا الإجراء.',
-      config,
-    };
+  if (Array.isArray(requiredPermissions) && requiredPermissions.length > 0) {
+    const allowed = requiredPermissions.some((permission) => hasPermission(staff, permission));
+    if (!allowed) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'INSUFFICIENT_PERMISSION',
+        message: insufficientPermissionMessage,
+        config,
+      };
+    }
   }
 
   return {
