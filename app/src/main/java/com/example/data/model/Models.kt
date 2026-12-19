@@ -407,8 +407,8 @@ fun PlatformConfig.resolvedForMidad(): PlatformConfig {
     val cleanName = platformName.trim()
     val cleanTagline = platformTagline.trim()
     return copy(
-        platformName = if (cleanName.isBlank() || cleanName in legacyAbkNames) "مداد التعليمية" else platformName,
-        platformTagline = if (cleanTagline.isBlank() || cleanTagline in legacyAbkTaglines) "طريقك نحو التفوق" else platformTagline,
+        platformName = if (cleanName.isBlank() || cleanName in legacyAbkNames) "مداد التعليمية" else cleanName,
+        platformTagline = if (cleanTagline.isBlank() || cleanTagline in legacyAbkTaglines) "طريقك نحو التفوق" else cleanTagline,
         primaryColorHex = if (primaryColorHex.equals("#0F294A", ignoreCase = true)) "#142A43" else primaryColorHex,
         secondaryColorHex = if (secondaryColorHex.equals("#0EA5E9", ignoreCase = true)) "#167D83" else secondaryColorHex,
         accentColorHex = if (accentColorHex.isNullOrBlank() || accentColorHex.equals("#38BDF8", ignoreCase = true)) "#C7A15A" else accentColorHex

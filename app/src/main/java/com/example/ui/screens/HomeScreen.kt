@@ -367,6 +367,172 @@ fun HomeScreen(
                 }
             }
         } else {
+            // Dynamic "ماذا تدرس؟" Hierarchy Entry Grid (Stages / Grades / Branches / Courses)
+            if (rootNodes.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        title = resolvedConfig.homeHeadline.ifBlank { "ماذا تدرس؟" },
+                        actionLabel = "كل المواد",
+                        onActionClick = onViewAllSubjects
+                    )
+                }
+                items(rootNodes.chunked(2)) { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        pair.forEach { node ->
+                            val descIds = collectNodeAndDescendants(node.id, catalogNodes)
+                            CatalogNodeCard(
+                                node = node,
+                                childCount = catalogNodes.count { it.parentId == node.id },
+                                subjectCount = subjects.count { s -> s.nodeIds.any { it in descIds } },
+                                onClick = { onOpenCatalogNode(node.id) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            // Continue Watching Card
+            if (resolvedConfig.showContinueWatching && lastWatchedLesson != null && lastWatchedProgress != null) {
+                item {
+                    SectionHeader(title = stringResource(R.string.continue_watching))
+                }
+                item {
+                    Card(
+                        onClick = { onWatchLesson(lastWatchedLesson) },
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        border = BorderStroke(1.dp, secondaryColor.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("continue_watching_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = lastWatchedLesson.subjectName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = secondaryColor
+                                    )
+                                    Text(
+                                        text = lastWatchedLesson.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "وصلت إلى ${UrlUtils.formatDurationMs(lastWatchedProgress.lastPositionMs)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    onClick = { onWatchLesson(lastWatchedLesson) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = secondaryColor)
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("متابعة")
+                                }
+                            }
+                            if (lastWatchedProgress.durationMs > 0L) {
+                                LinearProgressIndicator(
+                                    progress = { lastWatchedProgress.progressFraction },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                    color = secondaryColor,
+                                    trackColor = MaterialTheme.colorScheme.surface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Announcements & Alerts
+            if (resolvedConfig.showAnnouncements && announcements.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        title = stringResource(R.string.announcements_section),
+                        actionLabel = "عرض الكل",
+                        onActionClick = onOpenNotifications
+                    )
+                }
+                items(announcements.take(2), key = { it.id }) { ann ->
+                    AnnouncementBannerCard(
+                        announcement = ann,
+                        isUnread = ann.id !in readAnnouncementIds,
+                        onClick = { onOpenAnnouncement(ann) }
+                    )
+                }
+            }
+
+            // Subjects Horizontal Section
+            item {
+                SectionHeader(
+                    title = if (rootNodes.isEmpty())
+                        resolvedConfig.homeHeadline.ifBlank { stringResource(R.string.subjects_section) }
+                    else stringResource(R.string.subjects_section),
+                    actionLabel = "كل المواد",
+                    onActionClick = onViewAllSubjects
+                )
+            }
+            when (subjectsState) {
+                UiState.Loading -> item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                is UiState.Error -> item {
+                    Text(subjectsState.message, color = MaterialTheme.colorScheme.error)
+                }
+                is UiState.Success -> {
+                    if (subjects.isEmpty()) {
+                        item {
+                            AbkEmptyState(
+                                title = "لم تتم إضافة مواد دراسية بعد",
+                                subtitle = if (isAdmin) "يمكنك إضافة المراحل والمواد والشروحات من لوحة الإدارة."
+                                else "سيقوم فريق ${resolvedConfig.platformName} بنشر المواد الدراسية قريباً."
+                            )
+                        }
+                    } else {
+                        item {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp)
+                            ) {
+                                items(subjects, key = { it.id }) { subject ->
+                                    SubjectCard(
+                                        subject = subject,
+                                        lessonCount = lessons.count { it.subjectId == subject.id },
+                                        materialCount = materials.count { it.subjectId == subject.id },
+                                        onClick = { onOpenSubject(subject.id) },
+                                        modifier = Modifier.width(196.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Featured Entry Card: «رسومات العلوم» (Science Diagrams)
             item {
                 Card(
@@ -436,172 +602,6 @@ fun HomeScreen(
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp)
                                 )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Dynamic "ماذا تدرس؟" Hierarchy Entry Grid (Stages / Grades / Branches / Courses)
-            if (rootNodes.isNotEmpty()) {
-                item {
-                    SectionHeader(
-                        title = platformConfig.homeHeadline.ifBlank { "ماذا تدرس؟" },
-                        actionLabel = "كل المواد",
-                        onActionClick = onViewAllSubjects
-                    )
-                }
-                items(rootNodes.chunked(2)) { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        pair.forEach { node ->
-                            val descIds = collectNodeAndDescendants(node.id, catalogNodes)
-                            CatalogNodeCard(
-                                node = node,
-                                childCount = catalogNodes.count { it.parentId == node.id },
-                                subjectCount = subjects.count { s -> s.nodeIds.any { it in descIds } },
-                                onClick = { onOpenCatalogNode(node.id) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-
-            // Continue Watching Card
-            if (platformConfig.showContinueWatching && lastWatchedLesson != null && lastWatchedProgress != null) {
-                item {
-                    SectionHeader(title = stringResource(R.string.continue_watching))
-                }
-                item {
-                    Card(
-                        onClick = { onWatchLesson(lastWatchedLesson) },
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        border = BorderStroke(1.dp, secondaryColor.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("continue_watching_card")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = lastWatchedLesson.subjectName,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = secondaryColor
-                                    )
-                                    Text(
-                                        text = lastWatchedLesson.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "وصلت إلى ${UrlUtils.formatDurationMs(lastWatchedProgress.lastPositionMs)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Button(
-                                    onClick = { onWatchLesson(lastWatchedLesson) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = secondaryColor)
-                                ) {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("متابعة")
-                                }
-                            }
-                            if (lastWatchedProgress.durationMs > 0L) {
-                                LinearProgressIndicator(
-                                    progress = { lastWatchedProgress.progressFraction },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = secondaryColor,
-                                    trackColor = MaterialTheme.colorScheme.surface
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Announcements & Alerts
-            if (platformConfig.showAnnouncements && announcements.isNotEmpty()) {
-                item {
-                    SectionHeader(
-                        title = stringResource(R.string.announcements_section),
-                        actionLabel = "عرض الكل",
-                        onActionClick = onOpenNotifications
-                    )
-                }
-                items(announcements.take(2), key = { it.id }) { ann ->
-                    AnnouncementBannerCard(
-                        announcement = ann,
-                        isUnread = ann.id !in readAnnouncementIds,
-                        onClick = { onOpenAnnouncement(ann) }
-                    )
-                }
-            }
-
-            // Subjects Horizontal Section
-            item {
-                SectionHeader(
-                    title = if (rootNodes.isEmpty())
-                        platformConfig.homeHeadline.ifBlank { stringResource(R.string.subjects_section) }
-                    else stringResource(R.string.subjects_section),
-                    actionLabel = "كل المواد",
-                    onActionClick = onViewAllSubjects
-                )
-            }
-            when (subjectsState) {
-                UiState.Loading -> item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-                is UiState.Error -> item {
-                    Text(subjectsState.message, color = MaterialTheme.colorScheme.error)
-                }
-                is UiState.Success -> {
-                    if (subjects.isEmpty()) {
-                        item {
-                            AbkEmptyState(
-                                title = "لم تتم إضافة مواد دراسية بعد",
-                                subtitle = if (isAdmin) "يمكنك إضافة المراحل والمواد والشروحات من لوحة الإدارة."
-                                else "سيقوم فريق ${resolvedConfig.platformName} بنشر المواد الدراسية قريباً."
-                            )
-                        }
-                    } else {
-                        item {
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(vertical = 2.dp)
-                            ) {
-                                items(subjects, key = { it.id }) { subject ->
-                                    SubjectCard(
-                                        subject = subject,
-                                        lessonCount = lessons.count { it.subjectId == subject.id },
-                                        materialCount = materials.count { it.subjectId == subject.id },
-                                        onClick = { onOpenSubject(subject.id) },
-                                        modifier = Modifier.width(196.dp)
-                                    )
-                                }
                             }
                         }
                     }
