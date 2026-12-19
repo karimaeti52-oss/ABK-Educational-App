@@ -21,9 +21,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -109,7 +111,8 @@ fun HomeScreen(
     onOpenAdminPanel: () -> Unit,
     platformConfig: PlatformConfig = PlatformConfig(),
     catalogNodesState: UiState<List<CatalogNode>> = UiState.Success(emptyList()),
-    onOpenCatalogNode: (String) -> Unit = {}
+    onOpenCatalogNode: (String) -> Unit = {},
+    onOpenScienceDiagrams: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val catalogNodes = (catalogNodesState as? UiState.Success)?.data.orEmpty()
@@ -364,6 +367,81 @@ fun HomeScreen(
                 }
             }
         } else {
+            // Featured Entry Card: «رسومات العلوم» (Science Diagrams)
+            item {
+                Card(
+                    onClick = onOpenScienceDiagrams,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MidadNavyDeep),
+                    border = BorderStroke(1.dp, MidadGoldLight.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_science_diagrams_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        MidadNavyDeep,
+                                        MidadTurquoise.copy(alpha = 0.9f)
+                                    )
+                                )
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MidadGoldLight.copy(alpha = 0.22f),
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Science,
+                                    contentDescription = stringResource(R.string.science_diagrams_title),
+                                    tint = MidadGoldLight,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.science_diagrams_title),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                            Text(
+                                text = stringResource(R.string.science_diagrams_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.88f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White.copy(alpha = 0.16f),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.science_diagrams_open_cta),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Dynamic "ماذا تدرس؟" Hierarchy Entry Grid (Stages / Grades / Branches / Courses)
             if (rootNodes.isNotEmpty()) {
                 item {

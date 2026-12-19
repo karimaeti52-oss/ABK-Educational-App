@@ -1,0 +1,4399 @@
+{
+  "schemaVersion": 1,
+  "title": "رسومات علم الأحياء — الثالث الثانوي العلمي",
+  "sourceLabel": "جميع رسمات كتاب العلوم مكتبتي.pdf (مقتطعة ومحققة بصرياً دون توليد بالذكاء الاصطناعي)",
+  "updatedAtMillis": 1766155200000,
+  "diagrams": [
+    {
+      "id": "bio_p003",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l1",
+      "lessonTitle": "الجهاز العصبي في الكائنات الحية",
+      "lessonOrder": 1,
+      "title": "الجهاز العصبي في البارامسيوم",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p003_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p003_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 3,
+      "sourcePageNumbered": 3,
+      "sortOrder": 3,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "لييفات عصبية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "أهداب"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p004",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l1",
+      "lessonTitle": "الجهاز العصبي في الكائنات الحية",
+      "lessonOrder": 1,
+      "title": "الجهاز العصبي في دودة الأرض",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p004_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p004_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 4,
+      "sourcePageNumbered": 4,
+      "sortOrder": 4,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "أعصاب"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "عقد عصبية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "حبل عصبي بطني"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p005",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l1",
+      "lessonTitle": "الجهاز العصبي في الكائنات الحية",
+      "lessonOrder": 1,
+      "title": "الجهاز العصبي في الجرادة",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p005_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p005_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 5,
+      "sourcePageNumbered": 5,
+      "sortOrder": 5,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "حبل عصبي بطني"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "عقد عصبية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "أعصاب"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p006",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l1",
+      "lessonTitle": "الجهاز العصبي في الكائنات الحية",
+      "lessonOrder": 1,
+      "title": "أقسام الجهاز العصبي عند الإنسان",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p006_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p006_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 6,
+      "sourcePageNumbered": 6,
+      "sortOrder": 6,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الجهاز العصبي المركزي CNS",
+          "acceptedAliases": [
+            "الجهاز العصبي المركزي",
+            "CNS"
+          ]
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الدماغ"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "النخاع الشوكي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الجهاز العصبي المحيطي PNS",
+          "acceptedAliases": [
+            "الجهاز العصبي المحيطي",
+            "PNS"
+          ]
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الأعصاب القحفية (الدماغية)",
+          "acceptedAliases": [
+            "الأعصاب القحفية",
+            "الأعصاب الدماغية"
+          ]
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الأعصاب الشوكية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "عقد عصبية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p007",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "الوريقات الجنينية واللويحة العصبية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p007_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p007_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 7,
+      "sourcePageNumbered": 7,
+      "sortOrder": 7,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "لويحة عصبية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "طية عصبية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "وريقة جنينية خارجية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "وريقة جنينية وسطى"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "وريقة جنينية داخلية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "معي بدائي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p009",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "الدماغ من السطح الظهري",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p009_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p009_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 9,
+      "sourcePageNumbered": 9,
+      "sortOrder": 9,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "شق أمامي خلفي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "نصف كرة مخية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "تلافيف"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "نصف كرة مخيخية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "فص دودي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "بصلة سيسائية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "نخاع شوكي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p010",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "نصف الكرة المخية الأيسر",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p010_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p010_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 10,
+      "sourcePageNumbered": 10,
+      "sortOrder": 10,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "شق رولاند",
+          "acceptedAliases": [
+            "شق رولاندو"
+          ]
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "شق سيلفيوس (الوحشي)",
+          "acceptedAliases": [
+            "شق سيلفيوس",
+            "الشق الوحشي"
+          ]
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الشق الخلفي (القائم)",
+          "acceptedAliases": [
+            "الشق الخلفي",
+            "الشق القائم"
+          ]
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الفص الجبهي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الفص الجداري"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الفص القفوي"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الفص الصدغي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p011",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "سطح ظهري من الدماغ المتوسط",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p011_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p011_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 11,
+      "sourcePageNumbered": 11,
+      "sortOrder": 11,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "نصف كرة مخية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الغدة الصنوبرية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الحدبات التوءمية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "المخيخ"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p012",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "الوجه البطني للدماغ",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p012_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p012_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 12,
+      "sourcePageNumbered": 12,
+      "sortOrder": 12,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "نصف كرة مخية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "النخاع الشوكي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "البصلة السيسائية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الحدبة الحلقية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "السويقة المخية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الوطاء"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الغدة النخامية"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "التصالب البصري"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "العصب البصري"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "الفص الشمي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p013",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "الجسم الثفني ومثلث المخ",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p013_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p013_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 13,
+      "sourcePageNumbered": 13,
+      "sortOrder": 13,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "مثلث المخ"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الجسم الثفني"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p014",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "مقطع سهمي ناصف لدماغ خروف",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p014_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p014_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 14,
+      "sourcePageNumbered": 14,
+      "sortOrder": 14,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "النخاع الشوكي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "البصلة السيسائية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الحدبة الحلقية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "البطين الجانبي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "مثلث المخ"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الجسم الثفني"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الجسم المخطط"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "المادة الرمادية"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "المادة البيضاء"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p015",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "بطينات الدماغ",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p015_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p015_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 15,
+      "sourcePageNumbered": 15,
+      "sortOrder": 15,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "النخاع الشوكي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "البصلة السيسائية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الحدبة الحلقية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "قناة السيساء"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "المخيخ"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "بطين رابع"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "قناة سيلفيوس"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "بطين ثالث"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "فرجة مونرو"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "بطينان جانبيان"
+        },
+        {
+          "partNumber": 11,
+          "labelAr": "نصفي الكرة المخية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p016",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "مقطع سهمي يوضح البطينات والغدد",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p016_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p016_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 16,
+      "sourcePageNumbered": 16,
+      "sortOrder": 16,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المخ"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "المخيخ"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "النخاع الشوكي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "البصلة السيسائية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الحدبة الحلقية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "حدبات توءمية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "مهاد"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "الوطاء"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "الغدة النخامية"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "تصالب بصري"
+        },
+        {
+          "partNumber": 11,
+          "labelAr": "بطين جانبي"
+        },
+        {
+          "partNumber": 12,
+          "labelAr": "البطين الثالث"
+        },
+        {
+          "partNumber": 13,
+          "labelAr": "البطين الرابع"
+        },
+        {
+          "partNumber": 14,
+          "labelAr": "الجسم الثفني"
+        },
+        {
+          "partNumber": 15,
+          "labelAr": "الغدة الصنوبرية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p017",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "الدماغ البيني وجذع الدماغ",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p017_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p017_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 17,
+      "sourcePageNumbered": 17,
+      "sortOrder": 17,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الدماغ البيني"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "المهاد"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الدماغ المتوسط"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "السويقة المخية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الحدبات التوءمية الأربع"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الحدبة الحلقية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "البصلة السيسائية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p018",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l2",
+      "lessonTitle": "الوريقات الجنينية وتشكل الدماغ",
+      "lessonOrder": 2,
+      "title": "مقطع خلفي حقيقي داخل الدماغ",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p018_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p018_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 18,
+      "sourcePageNumbered": 18,
+      "sortOrder": 18,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المهاد"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "البطين الثالث"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الغدة الصنوبرية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "حدبات توءمية علوية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "حدبات توءمية سفلية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "السويقة المخية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "عصب دماغي"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "البطين الرابع"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p019",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l3",
+      "lessonTitle": "النخاع الشوكي والنسيج العصبي",
+      "lessonOrder": 3,
+      "title": "شكل النخاع الشوكي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p019_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p019_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 19,
+      "sourcePageNumbered": 19,
+      "sortOrder": 19,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الجمجمة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "البصلة السيسائية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "النخاع الشوكي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "القناة الفقرية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "فقرات"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "العجز"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "المخروط النخاعي"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "ذيل الفرس"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "الخيط الإنتهائي",
+          "acceptedAliases": [
+            "الخيط الانتهائي"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p020",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l3",
+      "lessonTitle": "النخاع الشوكي والنسيج العصبي",
+      "lessonOrder": 3,
+      "title": "مقطع عرضي في النخاع الشوكي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p020_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p020_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 20,
+      "sourcePageNumbered": 20,
+      "sortOrder": 20,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "مادة رمادية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "مادة بيضاء"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "قناة السيساء"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "ثلم أمامي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "ثلم خلفي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "قرن أمامي"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "قرن خلفي"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "قرن جانبي"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "حبل أمامي"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "حبل خلفي"
+        },
+        {
+          "partNumber": 11,
+          "labelAr": "حبل جانبي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p021",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l3",
+      "lessonTitle": "النخاع الشوكي والنسيج العصبي",
+      "lessonOrder": 3,
+      "title": "بنية الخلية العصبية (العصبون)",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p021_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p021_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 21,
+      "sourcePageNumbered": 21,
+      "sortOrder": 21,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "استطالات هيولية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "جسيمات نيسل"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "نواة"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "لييفات عصبية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "جسيمات كوندرية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "ربوة المحوار"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "غمد النخاعين"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "غمد شوان"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "اختناق رانفييه"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "المحوار الإسطواني",
+          "acceptedAliases": [
+            "المحوار الاسطواني"
+          ]
+        },
+        {
+          "partNumber": 11,
+          "labelAr": "تفرعات انتهائية"
+        },
+        {
+          "partNumber": 12,
+          "labelAr": "أزرار انتهائية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p022",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l3",
+      "lessonTitle": "النخاع الشوكي والنسيج العصبي",
+      "lessonOrder": 3,
+      "title": "الخلايا الدبقية والعصبون",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p022_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p022_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 22,
+      "sourcePageNumbered": 22,
+      "sortOrder": 22,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "خلايا دبقية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "خلية عصبية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p023",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l3",
+      "lessonTitle": "النخاع الشوكي والنسيج العصبي",
+      "lessonOrder": 3,
+      "title": "عصبون أحادي القطب",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p023_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p023_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 23,
+      "sourcePageNumbered": 23,
+      "sortOrder": 23,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "تغصنات شجيرية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "استطالة هيولية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "جسم العصبون"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "محوار"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "أزرار"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p024",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l3",
+      "lessonTitle": "النخاع الشوكي والنسيج العصبي",
+      "lessonOrder": 3,
+      "title": "عصبون ثنائي القطب",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p024_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p024_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 24,
+      "sourcePageNumbered": 24,
+      "sortOrder": 24,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "تغصنات شجيرية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "استطالة هيولية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "جسم العصبون"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "محوار"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "أزرار"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p025",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l3",
+      "lessonTitle": "النخاع الشوكي والنسيج العصبي",
+      "lessonOrder": 3,
+      "title": "عصبون متعدد القطبية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p025_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p025_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 25,
+      "sourcePageNumbered": 25,
+      "sortOrder": 25,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "تغصنات شجيرية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "جسم العصبون"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "محوار"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "أزرار"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "تفرعات انتهائية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p026",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l4",
+      "lessonTitle": "القوس الانعكاسية والجهاز المحيطي",
+      "lessonOrder": 4,
+      "title": "عناصر القوس الانعكاسية الشوكية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p026_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p026_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 26,
+      "sourcePageNumbered": 26,
+      "sortOrder": 26,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المادة الرمادية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "المادة البيضاء"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "قرن خلفي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "قرن أمامي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "جذر خلفي حسي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "عقدة شوكية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "جذر أمامي محرك"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "منبه"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "مستقبل حسي"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "استطالة عصبون حسي"
+        },
+        {
+          "partNumber": 11,
+          "labelAr": "عصبون موصل"
+        },
+        {
+          "partNumber": 12,
+          "labelAr": "جسم عصبون محرك"
+        },
+        {
+          "partNumber": 13,
+          "labelAr": "محوار عصبون محرك"
+        },
+        {
+          "partNumber": 14,
+          "labelAr": "عصب شوكي"
+        },
+        {
+          "partNumber": 15,
+          "labelAr": "ألياف عضلية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p027",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l4",
+      "lessonTitle": "القوس الانعكاسية والجهاز المحيطي",
+      "lessonOrder": 4,
+      "title": "مقطع في الضفيرة المشيمية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p027_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p027_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 27,
+      "sourcePageNumbered": 27,
+      "sortOrder": 27,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "خلايا البطانة العصبية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "شعيرة دموية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "نسيج ضام من الأم الحنون"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "إعادة امتصاص السوائل"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "إفراز السوائل"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p028",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l4",
+      "lessonTitle": "القوس الانعكاسية والجهاز المحيطي",
+      "lessonOrder": 4,
+      "title": "توزع الجهاز العصبي المركزي والمحيطي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p028_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p028_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 28,
+      "sourcePageNumbered": 28,
+      "sortOrder": 28,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الدماغ"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "النخاع الشوكي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "عقد عصبية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "أعصاب"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p029",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l4",
+      "lessonTitle": "القوس الانعكاسية والجهاز المحيطي",
+      "lessonOrder": 4,
+      "title": "الجهاز العصبي الذاتي (الودي)",
+      "description": "تم إيقاف وضع الاختبار مؤقتاً بسبب تكرار الرقم 9 في ملف PDF الأصلي (متاحة للدراسة والمراجعة).",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p029_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p029_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": false,
+      "published": true,
+      "sourcePageSolved": 29,
+      "sourcePageNumbered": 29,
+      "sortOrder": 29,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "قرن جانبي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "جذر حسي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "عقدة شوكية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "جذر محرك"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "فرع واصل أبيض"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "فرع واصل رمادي"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "عقد ودية"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "عصب ودي"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "إلى الخلايا المستجيبة"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "العضلة القلبية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p030",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l4",
+      "lessonTitle": "القوس الانعكاسية والجهاز المحيطي",
+      "lessonOrder": 4,
+      "title": "جهاز عصبي جسمي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p030_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p030_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 30,
+      "sourcePageNumbered": 30,
+      "sortOrder": 30,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "قرن جانبي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "قرن أمامي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "عصبون محرك"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "ألياف عضلية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "ACh"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p031",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l5",
+      "lessonTitle": "السيالة العصبية والمشابك",
+      "lessonOrder": 5,
+      "title": "النقل القفزي لكمونات العمل",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p031_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p031_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 31,
+      "sourcePageNumbered": 31,
+      "sortOrder": 31,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "جسم الخلية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "المحوار"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "غمد النخاعين"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "قنوات التبويب الفولطية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "كمون عمل في اختناق رانفييه"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p032",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l5",
+      "lessonTitle": "السيالة العصبية والمشابك",
+      "lessonOrder": 5,
+      "title": "بنية المشبك الكيميائي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p032_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p032_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 32,
+      "sourcePageNumbered": 32,
+      "sortOrder": 32,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الخلية قبل المشبك"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الخلية بعد المشبك"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "حويصلات مشبكية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الغشاء قبل المشبكي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "فالق مشبكي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "نواقل كيميائية عصبية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "مستقبلات نوعية"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "قنوات التبويب الكيمائية",
+          "acceptedAliases": [
+            "قنوات التبويب الكيميائية"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p033",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l5",
+      "lessonTitle": "السيالة العصبية والمشابك",
+      "lessonOrder": 5,
+      "title": "آلية عمل المشبك الكيميائي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p033_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p033_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 33,
+      "sourcePageNumbered": 33,
+      "sortOrder": 33,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الغشاء قبل المشبكي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الفالق المشبكي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الغشاء بعد المشبكي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الحويصلات المشبكية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "قناة الكالسيوم"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "قنوات التبويب الكيميائية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p035",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l5",
+      "lessonTitle": "السيالة العصبية والمشابك",
+      "lessonOrder": 5,
+      "title": "مقارنة المشبك الكيميائي والكهربائي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p035_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p035_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 35,
+      "sourcePageNumbered": 35,
+      "sortOrder": 35,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "غشاء قبل مشبكي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "غشاء بعد مشبكي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "بنيتان غشائيتان متناظرتان"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "قنوات التبويب الكيميائية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "قنوات بروتينية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "ناقل كيميائي"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "اتجاه واحد للسيالة"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "اتجاهان مختلفان للسيالة"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "فالق (20 nm)",
+          "acceptedAliases": [
+            "فالق 20 nm",
+            "فالق"
+          ]
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "فالق ضيق (3.5 nm)",
+          "acceptedAliases": [
+            "فالق ضيق 3.5 nm",
+            "فالق ضيق"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p036",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l6",
+      "lessonTitle": "الباحات القشرية والأمراض العصبية",
+      "lessonOrder": 6,
+      "title": "الباحات القشرية في نصف الكرة المخية الأيسر",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p036_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p036_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 36,
+      "sourcePageNumbered": 36,
+      "sortOrder": 36,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "شق رولاندو",
+          "acceptedAliases": [
+            "شق رولاند"
+          ]
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الباحة الجسمية الأولية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الباحة الجسمية الثانوية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الباحة البصرية الأولية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الباحة البصرية الثانوية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الباحة السمعية الأولية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الباحة السمعية الثانوية"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "الباحة المحركة الأولية"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "الباحة المحركة الثانوية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p037",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l6",
+      "lessonTitle": "الباحات القشرية والأمراض العصبية",
+      "lessonOrder": 6,
+      "title": "المسار البصري في الدماغ",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p037_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p037_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 37,
+      "sourcePageNumbered": 37,
+      "sortOrder": 37,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "العين"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "العصب البصري"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "تصالب العصبين البصريين"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "المهاد"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الحدبتين التوءميتين العلويتين"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الباحات البصرية في الفصين القفويين"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p044",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l6",
+      "lessonTitle": "الباحات القشرية والأمراض العصبية",
+      "lessonOrder": 6,
+      "title": "القوس الانعكاسية وحيدة وثنائية المشبك",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p044_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p044_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 44,
+      "sourcePageNumbered": 44,
+      "sortOrder": 44,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "مستقبل في العضلة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "مستقبل حسي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "عصبون حسي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "عصبون بيني"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "عصبون محرك"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "عضلة مستجيبة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p045",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l6",
+      "lessonTitle": "الباحات القشرية والأمراض العصبية",
+      "lessonOrder": 6,
+      "title": "المنعكس الداغصي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p045_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p045_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 45,
+      "sourcePageNumbered": 45,
+      "sortOrder": 45,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "عضلة رباعية الرؤوس"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "عصبون في العقدة الشوكية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "نخاع شوكي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "عضلة الأوتار المأبضية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p046",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l6",
+      "lessonTitle": "الباحات القشرية والأمراض العصبية",
+      "lessonOrder": 6,
+      "title": "داء باركنسون",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p046_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p046_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 46,
+      "sourcePageNumbered": 46,
+      "sortOrder": 46,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المادة السوداء"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "دوبامين"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "حركات طبيعية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "حركات غير طبيعية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p047",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l6",
+      "lessonTitle": "الباحات القشرية والأمراض العصبية",
+      "lessonOrder": 6,
+      "title": "داء ألزهايمر",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p047_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p047_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 47,
+      "sourcePageNumbered": 47,
+      "sortOrder": 47,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "عصبونات متنكسة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "عصبون"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "لويحات الأميلوئيد"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p048",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_nervous",
+      "unitTitle": "التنسيق العصبي",
+      "unitOrder": 1,
+      "lessonId": "u1_l6",
+      "lessonTitle": "الباحات القشرية والأمراض العصبية",
+      "lessonOrder": 6,
+      "title": "غمد النخاعين السليم والمتضرر",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p048_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p048_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 48,
+      "sourcePageNumbered": 48,
+      "sortOrder": 48,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "ليف عصبي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "غمد النخاعين السليم"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "غمد النخاعين المتضرر"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p049",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l1",
+      "lessonTitle": "أنواع المستقبلات وجسيم باشيني",
+      "lessonOrder": 1,
+      "title": "مستقبل أولي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p049_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p049_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 49,
+      "sourcePageNumbered": 49,
+      "sortOrder": 49,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "نهاية الاستطالة الهيولية المجردة من النخاعين (أداة الحس)",
+          "acceptedAliases": [
+            "نهاية الاستطالة الهيولية المجردة من النخاعين",
+            "أداة الحس"
+          ]
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الاستطالة الهيولية لخلية عصبية جابذة"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "إلى الجهاز العصبي المركزي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p050",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l1",
+      "lessonTitle": "أنواع المستقبلات وجسيم باشيني",
+      "lessonOrder": 1,
+      "title": "مستقبل ثانوي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p050_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p050_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 50,
+      "sourcePageNumbered": 50,
+      "sortOrder": 50,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "خلية حسية من منشأ غير عصبي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "مشبك عصبي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الاستطالة الهيولية لخلية عصبية جابذة"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "إلى الجهاز العصبي المركزي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "أهداب الخلية الحسية (أداة الحس)",
+          "acceptedAliases": [
+            "أهداب الخلية الحسية",
+            "أداة الحس"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p051",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l1",
+      "lessonTitle": "أنواع المستقبلات وجسيم باشيني",
+      "lessonOrder": 1,
+      "title": "جسيم باشيني",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p051_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p051_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 51,
+      "sourcePageNumbered": 51,
+      "sortOrder": 51,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "ليف عصبي مغمد بالنخاعين"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "اختناق رانفييه الأول"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "نهاية عصبية مجردة من غمد النخاعين"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "صفائح"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "خلايا ضامة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p053",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l2",
+      "lessonTitle": "الشم والذوق",
+      "lessonOrder": 2,
+      "title": "الحفيرة الأنفية ومنطقة الشم",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p053_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p053_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 53,
+      "sourcePageNumbered": 53,
+      "sortOrder": 53,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الحفيرة الأنفية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "أهداب الخلايا الحسية الشمية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الفص الشمي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "العصب الشمي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الصفيحة الغربالية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p055",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l2",
+      "lessonTitle": "الشم والذوق",
+      "lessonOrder": 2,
+      "title": "البراعم الذوقية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p055_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p055_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 55,
+      "sourcePageNumbered": 55,
+      "sortOrder": 55,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "براعم ذوقية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "خلية ذوقية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "أهداب حسية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "سمّ",
+          "acceptedAliases": [
+            "سم"
+          ]
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "ألياف عصبية ذوقية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "خلية قاعدية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "خلية استنادية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p056",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l3",
+      "lessonTitle": "المستقبل السمعي والتوازني",
+      "lessonOrder": 3,
+      "title": "بنية الأذن الداخلية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p056_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p056_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 56,
+      "sourcePageNumbered": 56,
+      "sortOrder": 56,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الحلزون (القوقعة)",
+          "acceptedAliases": [
+            "الحلزون",
+            "القوقعة"
+          ]
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "القريبة"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الكييس"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "القنوات الهلالية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "النافذة البيضية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "النافذة المدورة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p057",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l3",
+      "lessonTitle": "المستقبل السمعي والتوازني",
+      "lessonOrder": 3,
+      "title": "مقطع عرضي في القوقعة",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p057_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p057_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 57,
+      "sourcePageNumbered": 57,
+      "sortOrder": 57,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الرف العظمي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "غشاء رايسنر"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الغشاء القاعدي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "القناة الدهليزية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "القناة الطبلية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "القناة القوقعية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "عضو كورتي"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "العقدة الحلزونية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p058",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l3",
+      "lessonTitle": "المستقبل السمعي والتوازني",
+      "lessonOrder": 3,
+      "title": "عضو كورتي",
+      "description": "تم إيقاف وضع الاختبار مؤقتاً بسبب تكرار الرقم 5 في ملف PDF الأصلي (متاحة للدراسة والمراجعة).",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p058_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p058_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": false,
+      "published": true,
+      "sourcePageSolved": 58,
+      "sourcePageNumbered": 58,
+      "sortOrder": 58,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الغشاء القاعدي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "خلايا كورتي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "نفق كورتي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "خلايا حسية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "خلايا ساندة / ألياف عصبية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الغشاء الساتر"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p059",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l3",
+      "lessonTitle": "المستقبل السمعي والتوازني",
+      "lessonOrder": 3,
+      "title": "الخلية الهدبية الحسية في الأذن",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p059_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p059_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 59,
+      "sourcePageNumbered": 59,
+      "sortOrder": 59,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "حركة الأهداب"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "اللمف الداخلي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "زوال الاستقطاب"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الحويصل المشبكي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الناقل العصبي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "النهاية العصبية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p061",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l3",
+      "lessonTitle": "المستقبل السمعي والتوازني",
+      "lessonOrder": 3,
+      "title": "عضلتا الأذن الوسطى",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p061_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p061_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 61,
+      "sourcePageNumbered": 61,
+      "sortOrder": 61,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "العضلة الشادة الطبلية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "العضلة الشادة الركابية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p063",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l3",
+      "lessonTitle": "المستقبل السمعي والتوازني",
+      "lessonOrder": 3,
+      "title": "الأمبولة في القناة الهلالية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p063_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p063_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 63,
+      "sourcePageNumbered": 63,
+      "sortOrder": 63,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "اللمف الداخلي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "القبيبة"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "خلايا حسية مهدبة"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "العرف"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "ألياف عصبية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p064",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l4",
+      "lessonTitle": "المستقبل البصري (العين)",
+      "lessonOrder": 4,
+      "title": "بنية كرة العين",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p064_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p064_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 64,
+      "sourcePageNumbered": 64,
+      "sortOrder": 64,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الصلبة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "المشيمية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "القرنية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الحدقة"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الأربطة المعلقة"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الشبكية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الحفيرة المركزية"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "النقطة العمياء"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "العصب البصري"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "الشريان الشبكي والوريد الشبكي"
+        },
+        {
+          "partNumber": 11,
+          "labelAr": "القزحية"
+        },
+        {
+          "partNumber": 12,
+          "labelAr": "الخلط المائي"
+        },
+        {
+          "partNumber": 13,
+          "labelAr": "العدسة"
+        },
+        {
+          "partNumber": 14,
+          "labelAr": "الخلط الزجاجي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p069",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_sensory",
+      "unitTitle": "المستقبلات الحسية",
+      "unitOrder": 2,
+      "lessonId": "u2_l4",
+      "lessonTitle": "المستقبل البصري (العين)",
+      "lessonOrder": 4,
+      "title": "الحقل البصري والمسار البصري",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p069_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p069_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 69,
+      "sourcePageNumbered": 69,
+      "sortOrder": 69,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الحقل البصري للعين اليمنى"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الحقل البصري للعين اليسرى"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الشبكية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "العصب البصري"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "التصالب البصري"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الدماغ المتوسط"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الباحة البصرية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p070",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l1",
+      "lessonTitle": "الغدد الصم والنخامة",
+      "lessonOrder": 1,
+      "title": "توزع الغدد الصم في جسم الإنسان",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p070_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p070_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 70,
+      "sourcePageNumbered": 70,
+      "sortOrder": 70,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الغدة النخامية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الغدة الدرقية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "غدة التيموس"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "غدة الكظر"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "غدة البنكرياس"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "المبيض عند الأنثى"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الخصية عند الذكر"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p071",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l1",
+      "lessonTitle": "الغدد الصم والنخامة",
+      "lessonOrder": 1,
+      "title": "الوطاء والغدة النخامية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p071_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p071_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 71,
+      "sourcePageNumbered": 71,
+      "sortOrder": 71,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الوطاء"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "النخامة الأمامية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "النخامة الخلفية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p074",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l1",
+      "lessonTitle": "الغدد الصم والنخامة",
+      "lessonOrder": 1,
+      "title": "النفرون وعمل هرمون ADH",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p074_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p074_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 74,
+      "sourcePageNumbered": 74,
+      "sortOrder": 74,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "جسيم مالبيكي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الالتفاف القريب"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "فرع هابط"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "عروة هانلة"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "فرع صاعد"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الالتفاف البعيد"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "القناة الجامعة"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "بول مركز"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p075",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l2",
+      "lessonTitle": "الغدة الدرقية والكظر",
+      "lessonOrder": 2,
+      "title": "الغدة الدرقية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p075_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p075_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 75,
+      "sourcePageNumbered": 75,
+      "sortOrder": 75,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "شريان درقي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الحنجرة"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "وريد درقي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "فص أيمن"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "فص أيسر"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "برزخ"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الرغامى"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p076",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l2",
+      "lessonTitle": "الغدة الدرقية والكظر",
+      "lessonOrder": 2,
+      "title": "مقطع مجهري في الغدة الدرقية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p076_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p076_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 76,
+      "sourcePageNumbered": 76,
+      "sortOrder": 76,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "حويصل"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "خلايا ظهارية مفرزة"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "مادة غروية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "خلايا C مفرزة"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "شعيرة دموية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "محفظة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p077",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l2",
+      "lessonTitle": "الغدة الدرقية والكظر",
+      "lessonOrder": 2,
+      "title": "غدة الكظر والكلية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p077_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p077_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 77,
+      "sourcePageNumbered": 77,
+      "sortOrder": 77,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "غدة الكظر"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الكلية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "قشرة الكظر"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "لب الكظر"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p078",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l3",
+      "lessonTitle": "آلية عمل الهرمونات",
+      "lessonOrder": 3,
+      "title": "آلية عمل الهرمون عبر cAMP",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p078_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p078_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 78,
+      "sourcePageNumbered": 78,
+      "sortOrder": 78,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الهرمون (رسول أول)",
+          "acceptedAliases": [
+            "الهرمون",
+            "رسول أول"
+          ]
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "المستقبل النوعي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "بروتين G"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "GTP"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "أنزيم أدينيل سيكلاز"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "ATP"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "cAMP"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "رسول ثاني"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "ينشط"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "أنزيم تفاعل"
+        },
+        {
+          "partNumber": 11,
+          "labelAr": "حدوث الأثر الهرموني (الاستجابة الخلوية)",
+          "acceptedAliases": [
+            "الاستجابة الخلوية",
+            "حدوث الأثر الهرموني"
+          ]
+        },
+        {
+          "partNumber": 12,
+          "labelAr": "هيولى"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p081",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_hormonal",
+      "unitTitle": "التنسيق الهرموني",
+      "unitOrder": 3,
+      "lessonId": "u3_l3",
+      "lessonTitle": "آلية عمل الهرمونات",
+      "lessonOrder": 3,
+      "title": "الضغط الانتباجي في الخلية النباتية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p081_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p081_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 81,
+      "sourcePageNumbered": 81,
+      "sortOrder": 81,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الجدار الخلوي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الغشاء السيتوبلازمي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الضغط الانتباجي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "النواة"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الفجوة"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "السيتوبلازما"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "H2O"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p082",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_viruses",
+      "unitTitle": "الفيروسات",
+      "unitOrder": 4,
+      "lessonId": "u4_l1",
+      "lessonTitle": "بنية الفيروسات وتصنيفها",
+      "lessonOrder": 1,
+      "title": "فيروس آكل الجراثيم",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p082_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p082_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 82,
+      "sourcePageNumbered": 82,
+      "sortOrder": 82,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الرأس"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "DNA"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "غمد الذيل"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "خيط"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "غلاف بروتيني (كابسيد)",
+          "acceptedAliases": [
+            "كابسيد",
+            "غلاف بروتيني"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p083",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_viruses",
+      "unitTitle": "الفيروسات",
+      "unitOrder": 4,
+      "lessonId": "u4_l1",
+      "lessonTitle": "بنية الفيروسات وتصنيفها",
+      "lessonOrder": 1,
+      "title": "فيروس الإنفلونزا",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p083_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p083_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 83,
+      "sourcePageNumbered": 83,
+      "sortOrder": 83,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الغلاف"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "RNA"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "المحفظة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p084",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_viruses",
+      "unitTitle": "الفيروسات",
+      "unitOrder": 4,
+      "lessonId": "u4_l1",
+      "lessonTitle": "بنية الفيروسات وتصنيفها",
+      "lessonOrder": 1,
+      "title": "الفيروس الغدي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p084_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p084_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 84,
+      "sourcePageNumbered": 84,
+      "sortOrder": 84,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المحفظة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "DNA"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p085",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_viruses",
+      "unitTitle": "الفيروسات",
+      "unitOrder": 4,
+      "lessonId": "u4_l1",
+      "lessonTitle": "بنية الفيروسات وتصنيفها",
+      "lessonOrder": 1,
+      "title": "فيروس فسيفساء التبغ",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p085_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p085_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 85,
+      "sourcePageNumbered": 85,
+      "sortOrder": 85,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المحفظة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "RNA"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p086",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_viruses",
+      "unitTitle": "الفيروسات",
+      "unitOrder": 4,
+      "lessonId": "u4_l1",
+      "lessonTitle": "بنية الفيروسات وتصنيفها",
+      "lessonOrder": 1,
+      "title": "فيروس آكل الجراثيم (مع الصفيحة القاعدية)",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p086_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p086_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 86,
+      "sourcePageNumbered": 86,
+      "sortOrder": 86,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الرأس"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "DNA"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "غمد الذيل"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "خيط"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "صفيحة قاعدية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "كابسيد"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p087",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_viruses",
+      "unitTitle": "الفيروسات",
+      "unitOrder": 4,
+      "lessonId": "u4_l1",
+      "lessonTitle": "بنية الفيروسات وتصنيفها",
+      "lessonOrder": 1,
+      "title": "بنية فيروس HIV",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p087_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p087_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 87,
+      "sourcePageNumbered": 87,
+      "sortOrder": 87,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "غلاف خارجي مضاعف ذو طبيعة دسمة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "كابسيد"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "RNA"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "أنزيمي النسخ التعاكسي",
+          "acceptedAliases": [
+            "أنزيم النسخ التعاكسي"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p089",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_viruses",
+      "unitTitle": "الفيروسات",
+      "unitOrder": 4,
+      "lessonId": "u4_l1",
+      "lessonTitle": "بنية الفيروسات وتصنيفها",
+      "lessonOrder": 1,
+      "title": "التصاق فيروس HIV بالخلية المضيفة",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p089_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p089_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 89,
+      "sourcePageNumbered": 89,
+      "sortOrder": 89,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "بروتينات الغلاف"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "غلاف بروتيني"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "كابسيد"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "جزيئان منفصلان من RNA"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "أنزيم النسخ التعاكسي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "مستقبلات نوعية على سطح الخلية المضيفة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p090",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l1",
+      "lessonTitle": "التكاثر اللاجنسي والفطريات",
+      "lessonOrder": 1,
+      "title": "برغوث الماء",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p090_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p090_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 90,
+      "sourcePageNumbered": 90,
+      "sortOrder": 90,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "السبيل الهضمي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الجيب الحاضن"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "المبيض"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "بيوض غير ملقحة 2n",
+          "acceptedAliases": [
+            "بيوض غير ملقحة"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p091",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l1",
+      "lessonTitle": "التكاثر اللاجنسي والفطريات",
+      "lessonOrder": 1,
+      "title": "الاقتران الجرثومي",
+      "description": "تم إيقاف وضع الاختبار مؤقتاً بسبب تكرار الرقم 1 في ملف PDF الأصلي (متاحة للدراسة والمراجعة).",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p091_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p091_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": false,
+      "published": true,
+      "sourcePageSolved": 91,
+      "sourcePageNumbered": 91,
+      "sortOrder": 91,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "صبغي جرثومي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "بلاسميد إخصاب"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "قناة اقتران"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p092",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l1",
+      "lessonTitle": "التكاثر اللاجنسي والفطريات",
+      "lessonOrder": 1,
+      "title": "الكيس البوغي والأبواغ الجنسية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p092_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p092_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 92,
+      "sourcePageNumbered": 92,
+      "sortOrder": 92,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "حامل كيس بوغي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "كيس بوغي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "أبواغ جنسية 1n",
+          "acceptedAliases": [
+            "أبواغ جنسية"
+          ]
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p095",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l2",
+      "lessonTitle": "التكاثر عند النباتات",
+      "lessonOrder": 2,
+      "title": "حبة طلع الصنوبر",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p095_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p095_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 95,
+      "sourcePageNumbered": 95,
+      "sortOrder": 95,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "غلاف خارجي متقشرن"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "غلاف داخلي سلولوزي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "خليتان مساعدتان"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "خلية توالدية"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "خلية إعاشية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "نواة الخلية الإعاشية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "كيسان هوائيان"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p098",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l2",
+      "lessonTitle": "التكاثر عند النباتات",
+      "lessonOrder": 2,
+      "title": "بذيرة الصنوبر",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p098_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p098_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 98,
+      "sourcePageNumbered": 98,
+      "sortOrder": 98,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "كوة"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "نوسيل 2n",
+          "acceptedAliases": [
+            "نوسيل"
+          ]
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "إندوسبرم 1n",
+          "acceptedAliases": [
+            "إندوسبرم"
+          ]
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "حبة طلع منتشة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p112",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l2",
+      "lessonTitle": "التكاثر عند النباتات",
+      "lessonOrder": 2,
+      "title": "زهرة البازلاء وثمرة بسيطة",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p112_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p112_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 112,
+      "sourcePageNumbered": 112,
+      "sortOrder": 112,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "مبيض"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "بذيرة"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "بذرة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p116",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l2",
+      "lessonTitle": "التكاثر عند النباتات",
+      "lessonOrder": 2,
+      "title": "بذيرة مغلفات البذور",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p116_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p116_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 116,
+      "sourcePageNumbered": 116,
+      "sortOrder": 116,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "لحافتان"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "كوة"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "نوسيل (2n)",
+          "acceptedAliases": [
+            "نوسيل"
+          ]
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "كيس رشيمي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "النقير (السرة)",
+          "acceptedAliases": [
+            "النقير",
+            "السرة"
+          ]
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "النقير الظاهري"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p120",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l3",
+      "lessonTitle": "الجهاز التناسلي والإخصاب",
+      "lessonOrder": 3,
+      "title": "مقطع في الخصية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p120_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p120_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 120,
+      "sourcePageNumbered": 120,
+      "sortOrder": 120,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "تجويف الصفن"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "غلاف الخصية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الأنابيب المنوية"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "شبكة هالر"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "البربخ"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الأسهر"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الحبل المنوي"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p126",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l3",
+      "lessonTitle": "الجهاز التناسلي والإخصاب",
+      "lessonOrder": 3,
+      "title": "بنية النطفة",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p126_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p126_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 126,
+      "sourcePageNumbered": 126,
+      "sortOrder": 126,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الرأس"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الجسيم الطرفي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "النواة"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "القطعة المتوسطة"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "مريكز قريب"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "مريكز بعيد"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "جسيمات كوندريّة",
+          "acceptedAliases": [
+            "جسيمات كوندرية"
+          ]
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "الذيل"
+        },
+        {
+          "partNumber": 9,
+          "labelAr": "غمد ليفي حول السوط"
+        },
+        {
+          "partNumber": 10,
+          "labelAr": "سوط"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p130",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l3",
+      "lessonTitle": "الجهاز التناسلي والإخصاب",
+      "lessonOrder": 3,
+      "title": "الجهاز التناسلي الأنثوي",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p130_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p130_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 130,
+      "sourcePageNumbered": 130,
+      "sortOrder": 130,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المبيض"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الصيوان"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "القناة الناقلة للبيوض (قناة فالوب)",
+          "acceptedAliases": [
+            "قناة فالوب",
+            "القناة الناقلة للبيوض"
+          ]
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الرحم"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "عنق الرحم"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "المهبل"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p134",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l3",
+      "lessonTitle": "الجهاز التناسلي والإخصاب",
+      "lessonOrder": 3,
+      "title": "مقطع في المبيض ونمو الجريبات",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p134_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p134_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 134,
+      "sourcePageNumbered": 134,
+      "sortOrder": 134,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "جريبات ابتدائية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "جريب أولي"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "جريب ثانوي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "جريب ناضج"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "تحرر الخلية البيضية الثانوية"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الإكليل المشع"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الجسم الأصفر"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "الجسم الأبيض"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p138",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l3",
+      "lessonTitle": "الجهاز التناسلي والإخصاب",
+      "lessonOrder": 3,
+      "title": "موقع الإخصاب",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p138_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p138_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 138,
+      "sourcePageNumbered": 138,
+      "sortOrder": 138,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "القناة الناقلة للبيوض"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "موقع الإخصاب"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "المبيض"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p140",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l3",
+      "lessonTitle": "الجهاز التناسلي والإخصاب",
+      "lessonOrder": 3,
+      "title": "طليعتا النواتين الذكرية والأنثوية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p140_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p140_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 140,
+      "sourcePageNumbered": 140,
+      "sortOrder": 140,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "طليعة النواة الذكرية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "طليعة النواة الأنثوية"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p144",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l4",
+      "lessonTitle": "التعشيش والمشيمة والغدة الثديية",
+      "lessonOrder": 4,
+      "title": "التعشيش وطبقات القرص الجنيني",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p144_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p144_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 144,
+      "sourcePageNumbered": 144,
+      "sortOrder": 144,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "المختلط الخلوي"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "الأرومة المغذية الخلوية"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الجوف الأرومي"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "الجوف الأمينوسي"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الكيس المحي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "الفضوات"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "طبقات القرص الجنيني"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p147",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l4",
+      "lessonTitle": "التعشيش والمشيمة والغدة الثديية",
+      "lessonOrder": 4,
+      "title": "الرحم والمشيمة",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p147_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p147_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 147,
+      "sourcePageNumbered": 147,
+      "sortOrder": 147,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "الرحم"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "عضلة الرحم"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الحبل السري"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "المشيمة"
+        },
+        {
+          "partNumber": 5,
+          "labelAr": "الكيس المحي"
+        },
+        {
+          "partNumber": 6,
+          "labelAr": "زغابات كوريونية"
+        },
+        {
+          "partNumber": 7,
+          "labelAr": "الكوريون"
+        },
+        {
+          "partNumber": 8,
+          "labelAr": "تجويف الرحم"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    },
+    {
+      "id": "bio_p150",
+      "gradeId": "grade_12_sci",
+      "gradeTitle": "الثالث الثانوي العلمي",
+      "subjectId": "biology",
+      "subjectTitle": "علم الأحياء",
+      "unitId": "unit_reproduction",
+      "unitTitle": "التكاثر",
+      "unitOrder": 5,
+      "lessonId": "u5_l4",
+      "lessonTitle": "التعشيش والمشيمة والغدة الثديية",
+      "lessonOrder": 4,
+      "title": "بنية الغدة الثديية",
+      "description": "",
+      "solvedImageUrl": "",
+      "solvedAssetPath": "science_diagrams/images/p150_solved.jpg",
+      "numberedImageUrl": "",
+      "numberedAssetPath": "science_diagrams/images/p150_numbered.jpg",
+      "pairVerified": true,
+      "quizEnabled": true,
+      "published": true,
+      "sourcePageSolved": 150,
+      "sourcePageNumbered": 150,
+      "sortOrder": 150,
+      "labels": [
+        {
+          "partNumber": 1,
+          "labelAr": "فصيصات الغدد الثديية"
+        },
+        {
+          "partNumber": 2,
+          "labelAr": "قنوات الحليب"
+        },
+        {
+          "partNumber": 3,
+          "labelAr": "الحلمة"
+        },
+        {
+          "partNumber": 4,
+          "labelAr": "عضلة صدرية كبيرة"
+        }
+      ],
+      "updatedAtMillis": 1766155200000
+    }
+  ]
+}

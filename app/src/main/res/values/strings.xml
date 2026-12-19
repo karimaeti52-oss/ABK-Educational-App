@@ -34,4 +34,7 @@
     <string name="default_notification_channel_id" translatable="false">midad_announcements_v2</string>
     <string name="notification_channel_name">إعلانات وتنبيهات مداد التعليمية</string>
     <string name="notification_channel_desc">تنبيهات الدروس الجديدة والملفات والإعلانات الفورية من منصة مداد التعليمية</string>
+    <string name="science_diagrams_title">رسومات العلوم</string>
+    <string name="science_diagrams_subtitle">ادرس الرسومات الأصلية، كبّرها بدقة عالية، واختبر نفسك في التسميات دون إنترنت</string>
+    <string name="science_diagrams_open_cta">استكشاف الرسومات</string>
 </resources>

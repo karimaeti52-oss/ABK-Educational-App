@@ -48,6 +48,7 @@ export type NavSectionId =
   | 'videos'
   | 'youtube_importer'
   | 'materials'
+  | 'science_diagrams'
   | 'quizzes'
   | 'media'
   | 'students'
@@ -710,3 +711,37 @@ export interface PlaylistBulkSaveReport {
   }>;
 }
 
+export interface ScienceDiagramLabelDraft {
+  partNumber: number;
+  labelAr: string;
+  acceptedAliases?: string[];
+  hint?: string;
+}
+
+export interface ScienceDiagramDraft {
+  id: string;
+  gradeId: string;
+  gradeTitle: string;
+  subjectId: string;
+  subjectTitle: string;
+  unitId: string;
+  unitTitle: string;
+  unitOrder: number;
+  lessonId: string;
+  lessonTitle: string;
+  lessonOrder: number;
+  title: string;
+  description: string;
+  solvedImageUrl: string;
+  solvedAssetPath: string;
+  numberedImageUrl: string;
+  numberedAssetPath: string;
+  pairVerified: boolean;
+  quizEnabled: boolean;
+  published: boolean;
+  sourcePageSolved?: number | null;
+  sourcePageNumbered?: number | null;
+  sortOrder: number;
+  labels: ScienceDiagramLabelDraft[];
+  updatedAtMillis: number;
+}

@@ -104,7 +104,14 @@ import com.example.ui.screens.SubjectDetailScreen
 import com.example.ui.screens.SubjectsScreen
 import com.example.ui.screens.SuspendedAccountScreen
 import com.example.ui.screens.VideoPlayerScreen
+import com.example.data.science.ScienceDiagramsDatabase
+import com.example.data.science.ScienceDiagramsRepository
+import com.example.data.science.ScienceDiagramsViewModel
 import com.example.ui.screens.admin.AdminDashboardScreen
+import com.example.ui.screens.science.ScienceDiagramQuizScreen
+import com.example.ui.screens.science.ScienceDiagramStudyScreen
+import com.example.ui.screens.science.ScienceDiagramsHomeScreen
+import com.example.ui.screens.science.ScienceQuizHistoryScreen
 import com.example.ui.theme.MidadTheme
 import com.example.ui.theme.ThemePreferenceMode
 import com.example.update.AppUpdateManager
@@ -147,6 +154,10 @@ object NavRoutes {
     const val PDF_VIEWER = "pdf_viewer/{materialId}"
     const val BLOCK_PDF_VIEWER = "block_pdf/{blockId}"
     const val ADMIN_DASHBOARD = "admin_dashboard"
+    const val SCIENCE_DIAGRAMS = "science_diagrams"
+    const val SCIENCE_DIAGRAM_STUDY = "science_diagram_study/{diagramId}"
+    const val SCIENCE_DIAGRAM_QUIZ = "science_diagram_quiz"
+    const val SCIENCE_QUIZ_HISTORY = "science_quiz_history"
 
     fun catalogNode(nodeId: String) = "catalog_node/$nodeId"
     fun subjectDetail(subjectId: String) = "subject_detail/$subjectId"
@@ -156,6 +167,7 @@ object NavRoutes {
     fun blockVideoPlayer(blockId: String) = "block_video/$blockId"
     fun pdfViewer(materialId: String) = "pdf_viewer/$materialId"
     fun blockPdfViewer(blockId: String) = "block_pdf/$blockId"
+    fun scienceDiagramStudy(diagramId: String) = "science_diagram_study/$diagramId"
 }
 
 private data class BottomTab(
@@ -465,11 +477,45 @@ private fun AuthenticatedAbkApp(
             }
         }
 
+        val scienceViewModel: ScienceDiagramsViewModel = viewModel(
+            key = "science_diagrams_${firebaseUser.uid}",
+            factory = viewModelFactory {
+                initializer {
+                    val app = checkNotNull(this[APPLICATION_KEY]) as Application
+                    val db = resolveAbkFirestore(app)
+                    val dao = ScienceDiagramsDatabase.getInstance(app).scienceDiagramsDao()
+                    ScienceDiagramsViewModel(
+                        ScienceDiagramsRepository(
+                            context = app,
+                            dao = dao,
+                            firestore = db
+                        )
+                    )
+                }
+            }
+        )
+        val scienceDiagrams by scienceViewModel.diagrams.collectAsStateWithLifecycle()
+        val scienceProgressMap by scienceViewModel.progressMap.collectAsStateWithLifecycle()
+        val scienceQuizHistory by scienceViewModel.quizHistory.collectAsStateWithLifecycle()
+        val scienceStats by scienceViewModel.stats.collectAsStateWithLifecycle()
+        val scienceSearchQuery by scienceViewModel.searchQuery.collectAsStateWithLifecycle()
+        val scienceActiveFilter by scienceViewModel.activeFilter.collectAsStateWithLifecycle()
+        val scienceSelectedGradeId by scienceViewModel.selectedGradeId.collectAsStateWithLifecycle()
+        val scienceSelectedSubjectId by scienceViewModel.selectedSubjectId.collectAsStateWithLifecycle()
+        val scienceDownloadingIds by scienceViewModel.downloadingIds.collectAsStateWithLifecycle()
+        val scienceQuizUiState by scienceViewModel.quizUiState.collectAsStateWithLifecycle()
+        val scienceStatusMessage by scienceViewModel.statusMessage.collectAsStateWithLifecycle()
+
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(Unit) {
             mainViewModel.snackbarEvents.collect { msg ->
                 snackbarHostState.showSnackbar(msg)
             }
+        }
+        LaunchedEffect(scienceStatusMessage) {
+            val msg = scienceStatusMessage ?: return@LaunchedEffect
+            snackbarHostState.showSnackbar(msg)
+            scienceViewModel.clearStatusMessage()
         }
 
         LaunchedEffect(updateState) {
@@ -756,6 +802,9 @@ private fun AuthenticatedAbkApp(
                                         catalogNodesState = catalogNodesState,
                                         onOpenCatalogNode = { nodeId ->
                                             navController.navigate(NavRoutes.catalogNode(nodeId))
+                                        },
+                                        onOpenScienceDiagrams = {
+                                            navController.navigate(NavRoutes.SCIENCE_DIAGRAMS)
                                         }
                                     )
                                 }
@@ -1076,6 +1125,111 @@ private fun AuthenticatedAbkApp(
                                         onDownloadClick = { if (syntheticMat != null) downloadMaterialAction(syntheticMat) },
                                         onShareClick = { if (syntheticMat != null) shareMaterialAction(syntheticMat) },
                                         onToggleFavorite = {}
+                                    )
+                                }
+
+                                composable(NavRoutes.SCIENCE_DIAGRAMS) {
+                                    ScienceDiagramsHomeScreen(
+                                        diagrams = scienceDiagrams,
+                                        progressMap = scienceProgressMap,
+                                        stats = scienceStats,
+                                        searchQuery = scienceSearchQuery,
+                                        activeFilter = scienceActiveFilter,
+                                        selectedGradeId = scienceSelectedGradeId,
+                                        selectedSubjectId = scienceSelectedSubjectId,
+                                        isDiagramOffline = scienceViewModel::isDiagramOffline,
+                                        onSelectGrade = scienceViewModel::selectGrade,
+                                        onSelectSubject = scienceViewModel::selectSubject,
+                                        onSearchQueryChange = scienceViewModel::updateSearchQuery,
+                                        onFilterChange = scienceViewModel::setFilter,
+                                        onOpenStudy = { diagram ->
+                                            navController.navigate(NavRoutes.scienceDiagramStudy(diagram.id))
+                                        },
+                                        onStartSingleQuiz = { diagram ->
+                                            if (scienceViewModel.startSingleQuiz(diagram)) {
+                                                navController.navigate(NavRoutes.SCIENCE_DIAGRAM_QUIZ)
+                                            }
+                                        },
+                                        onStartRandomQuiz = { count ->
+                                            if (scienceViewModel.startRandomQuiz(count)) {
+                                                navController.navigate(NavRoutes.SCIENCE_DIAGRAM_QUIZ)
+                                            }
+                                        },
+                                        onToggleFavorite = scienceViewModel::toggleFavorite,
+                                        onOpenHistory = {
+                                            navController.navigate(NavRoutes.SCIENCE_QUIZ_HISTORY)
+                                        },
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+
+                                composable(
+                                    route = NavRoutes.SCIENCE_DIAGRAM_STUDY,
+                                    arguments = listOf(navArgument("diagramId") { type = NavType.StringType })
+                                ) { entry ->
+                                    val diagramId = entry.arguments?.getString("diagramId") ?: ""
+                                    val diagram = scienceDiagrams.firstOrNull { it.id == diagramId }
+                                    val progress = scienceProgressMap[diagramId]
+                                    ScienceDiagramStudyScreen(
+                                        diagram = diagram,
+                                        allDiagrams = scienceDiagrams,
+                                        progress = progress,
+                                        isOffline = diagram?.let(scienceViewModel::isDiagramOffline) ?: false,
+                                        isDownloading = diagramId in scienceDownloadingIds,
+                                        onMarkStudied = scienceViewModel::markStudied,
+                                        onToggleFavorite = scienceViewModel::toggleFavorite,
+                                        onToggleNeedsReview = scienceViewModel::toggleNeedsReview,
+                                        onDownloadOffline = { target ->
+                                            scienceViewModel.downloadDiagramOffline(
+                                                diagram = target,
+                                                r2WorkerBaseUrl = platformConfig.r2WorkerBaseUrl,
+                                                authTokenProvider = authTokenProvider
+                                            )
+                                        },
+                                        onNavigateDiagram = { target ->
+                                            navController.navigate(NavRoutes.scienceDiagramStudy(target.id)) {
+                                                popUpTo(NavRoutes.SCIENCE_DIAGRAM_STUDY) { inclusive = true }
+                                            }
+                                        },
+                                        onStartQuiz = { target ->
+                                            if (scienceViewModel.startSingleQuiz(target)) {
+                                                navController.navigate(NavRoutes.SCIENCE_DIAGRAM_QUIZ)
+                                            }
+                                        },
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+
+                                composable(NavRoutes.SCIENCE_DIAGRAM_QUIZ) {
+                                    ScienceDiagramQuizScreen(
+                                        uiState = scienceQuizUiState,
+                                        onSelectPart = scienceViewModel::selectQuizPart,
+                                        onInputChange = scienceViewModel::updateQuizInput,
+                                        onCheckAnswer = scienceViewModel::checkCurrentAnswer,
+                                        onRequestHint = scienceViewModel::requestHint,
+                                        onRevealAnswer = scienceViewModel::revealCurrentAnswer,
+                                        onPrev = scienceViewModel::goToPreviousPartOrDiagram,
+                                        onNext = scienceViewModel::goToNextPartOrDiagram,
+                                        onFinishQuiz = scienceViewModel::finishQuiz,
+                                        onRetryQuiz = scienceViewModel::retryQuiz,
+                                        onBack = {
+                                            scienceViewModel.clearQuizSession()
+                                            navController.popBackStack()
+                                        }
+                                    )
+                                }
+
+                                composable(NavRoutes.SCIENCE_QUIZ_HISTORY) {
+                                    ScienceQuizHistoryScreen(
+                                        stats = scienceStats,
+                                        history = scienceQuizHistory,
+                                        diagrams = scienceDiagrams,
+                                        progressMap = scienceProgressMap,
+                                        onOpenStudy = { diagram ->
+                                            navController.navigate(NavRoutes.scienceDiagramStudy(diagram.id))
+                                        },
+                                        onClearHistory = scienceViewModel::clearQuizHistory,
+                                        onBack = { navController.popBackStack() }
                                     )
                                 }
 

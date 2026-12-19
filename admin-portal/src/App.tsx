@@ -45,6 +45,7 @@ import {
   ExplanationsAndBlocksSection,
   TeachersSection,
 } from './sections/TeachersAndExplanationsSection';
+import { ScienceDiagramsSection } from './sections/ScienceDiagramsSection';
 import { AdminsRbacSection, StudentsSection } from './sections/UsersAndAdminsSection';
 import { YouTubePlaylistImporterSection } from './sections/YouTubePlaylistImporterSection';
 import type {
@@ -619,6 +620,8 @@ export default function App() {
             onToast={showToast}
           />
         );
+      case 'science_diagrams':
+        return <ScienceDiagramsSection onToast={showToast} />;
       case 'quizzes':
         return <QuizzesOverviewSection store={store} onNavigate={setActiveSection} />;
       case 'media':
