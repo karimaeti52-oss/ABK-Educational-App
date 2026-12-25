@@ -63,7 +63,29 @@ jobs:
           vars_cfg = cfg.get("vars") or {}
 
           assert cfg.get("main") == "src/index.js", f"Unexpected main entrypoint: {cfg.get('main')}"
-          assert "r2_buckets" not in cfg, "r2_buckets must remain disabled/commented in B2-primary wrangler.toml"
+          r2_buckets = cfg.get("r2_buckets")
+          if r2_buckets is not None:
+              assert isinstance(r2_buckets, list), "r2_buckets must be a list"
+              assert len(r2_buckets) <= 1, f"At most 1 legacy read-only R2 binding is allowed, found {len(r2_buckets)}"
+              if len(r2_buckets) == 1:
+                  entry = r2_buckets[0]
+                  assert isinstance(entry, dict), "r2_buckets entry must be a table"
+                  assert entry.get("binding") == "LEGACY_R2_READONLY_BUCKET", (
+                      f"Unauthorized R2 binding '{entry.get('binding')}'. Only 'LEGACY_R2_READONLY_BUCKET' is allowed."
+                  )
+                  legacy_bucket = str(entry.get("bucket_name") or "").strip()
+                  assert legacy_bucket and legacy_bucket != "your-legacy-r2-bucket-name", (
+                      "LEGACY_R2_READONLY_BUCKET must specify a real legacy R2 bucket_name."
+                  )
+                  assert all(
+                      k in ("binding", "bucket_name", "preview_bucket_name", "jurisdiction")
+                      for k in entry.keys()
+                  ), f"Unexpected keys in LEGACY_R2_READONLY_BUCKET entry: {sorted(entry.keys())}"
+                  if "preview_bucket_name" in entry:
+                      preview_bucket = str(entry.get("preview_bucket_name") or "").strip()
+                      assert preview_bucket and preview_bucket != "your-legacy-r2-bucket-name", (
+                          "LEGACY_R2_READONLY_BUCKET preview_bucket_name must be non-empty and not a placeholder."
+                      )
           assert vars_cfg.get("READ_ACCESS_MODE") == "authenticated", "READ_ACCESS_MODE must remain authenticated"
           assert vars_cfg.get("B2_ENABLED") == "true", f"Expected B2_ENABLED='true', got {vars_cfg.get('B2_ENABLED')}"
           assert vars_cfg.get("B2_BUCKET_NAME") == "midad-edu-media-2026", f"Unexpected B2_BUCKET_NAME: {vars_cfg.get('B2_BUCKET_NAME')}"
@@ -71,9 +93,10 @@ jobs:
           assert vars_cfg.get("B2_REGION") == "us-east-005", f"Unexpected B2_REGION: {vars_cfg.get('B2_REGION')}"
           for forbidden_secret in ("B2_KEY_ID", "B2_APPLICATION_KEY"):
               assert forbidden_secret not in vars_cfg, f"{forbidden_secret} must NEVER be placed in wrangler.toml [vars]!"
+          r2_status = "enabled (LEGACY_R2_READONLY_BUCKET)" if r2_buckets else "not configured (read-only route returns 410)"
           print(
               f"Verified wrangler.toml (template name={cfg.get('name')}, main={cfg.get('main')}, "
-              f"bucket={vars_cfg.get('B2_BUCKET_NAME')}, region={vars_cfg.get('B2_REGION')})."
+              f"bucket={vars_cfg.get('B2_BUCKET_NAME')}, region={vars_cfg.get('B2_REGION')}, legacy_r2={r2_status})."
           )
           PY
 
@@ -197,14 +220,28 @@ jobs:
           vars_cfg = parsed.get("vars") or {}
           assert parsed.get("name") == "abk-educational-app"
           assert parsed.get("main") == "src/index.js"
-          assert "r2_buckets" not in parsed
+          r2_buckets = parsed.get("r2_buckets")
+          if r2_buckets is not None:
+              assert isinstance(r2_buckets, list) and len(r2_buckets) <= 1
+              if len(r2_buckets) == 1:
+                  entry = r2_buckets[0]
+                  assert isinstance(entry, dict)
+                  assert entry.get("binding") == "LEGACY_R2_READONLY_BUCKET", (
+                      f"Unauthorized R2 binding '{entry.get('binding')}'. Only 'LEGACY_R2_READONLY_BUCKET' is allowed."
+                  )
+                  legacy_bucket = str(entry.get("bucket_name") or "").strip()
+                  assert legacy_bucket and legacy_bucket != "your-legacy-r2-bucket-name"
+                  assert all(
+                      k in ("binding", "bucket_name", "preview_bucket_name", "jurisdiction")
+                      for k in entry.keys()
+                  )
           assert vars_cfg.get("B2_ENABLED") == "true"
           assert vars_cfg.get("B2_BUCKET_NAME") == "midad-edu-media-2026"
           assert vars_cfg.get("B2_ENDPOINT") == "https://s3.us-east-005.backblazeb2.com"
           assert vars_cfg.get("B2_REGION") == "us-east-005"
 
           dest_path.write_text(updated, encoding="utf-8")
-          print("Generated temporary cloudflare-worker/.wrangler.deploy.toml targeting abk-educational-app (preserving wrangler.toml for Pages separation guard).")
+          print("Generated temporary cloudflare-worker/.wrangler.deploy.toml targeting abk-educational-app (preserving wrangler.toml for Pages separation guard and keeping LEGACY_R2_READONLY_BUCKET if configured).")
           PY
 
       - name: Deploy cloudflare-worker to abk-educational-app (keep existing secrets/vars)

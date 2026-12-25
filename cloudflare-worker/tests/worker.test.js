@@ -2002,3 +2002,85 @@ test('LEGACY_R2_READONLY_BUCKET allows GET/HEAD /files/* with full auth/ban/Rang
   assert.equal(forbiddenWriteCalls, 0);
 });
 
+test('Worker GET /b2/verify strictly restricts access to active SUPER_ADMIN and rejects ADMIN, CONTENT_MANAGER, TEACHER, VIEWER, inactive SUPER_ADMIN, and STUDENT', async () => {
+  clearJwksCacheForTests();
+  clearLimitsCacheForTests();
+  const { privateKey, publicJwk } = await generateTestKeyPair();
+  const b2Store = createMockB2S3Store();
+  const worker = createWorkerHandler({
+    fetchImpl: createMockFetch({
+      publicJwk,
+      b2Store,
+      firestoreDocs: {
+        'documents/admins/v_super': {
+          uid: { stringValue: 'v_super' },
+          active: { booleanValue: true },
+          role: { stringValue: 'SUPER_ADMIN' },
+        },
+        'documents/admins/v_admin': {
+          uid: { stringValue: 'v_admin' },
+          active: { booleanValue: true },
+          role: { stringValue: 'ADMIN' },
+        },
+        'documents/admins/v_cm': {
+          uid: { stringValue: 'v_cm' },
+          active: { booleanValue: true },
+          role: { stringValue: 'CONTENT_MANAGER' },
+        },
+        'documents/admins/v_teacher': {
+          uid: { stringValue: 'v_teacher' },
+          active: { booleanValue: true },
+          role: { stringValue: 'TEACHER' },
+        },
+        'documents/admins/v_viewer': {
+          uid: { stringValue: 'v_viewer' },
+          active: { booleanValue: true },
+          role: { stringValue: 'VIEWER' },
+        },
+        'documents/admins/v_disabled_super': {
+          uid: { stringValue: 'v_disabled_super' },
+          active: { booleanValue: false },
+          role: { stringValue: 'SUPER_ADMIN' },
+        },
+      },
+    }),
+  });
+
+  // Unauthenticated -> 401
+  assert.equal(
+    (await worker.fetch(new Request('https://storage.midad.edu/b2/verify'), BASE_B2_ENV)).status,
+    401
+  );
+
+  // Active SUPER_ADMIN (even without Custom Claim) -> 200
+  const superToken = await signTestJwt(privateKey, makeClaims('v_super', 'super@midad.test'));
+  const superRes = await worker.fetch(
+    new Request('https://storage.midad.edu/b2/verify', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    }),
+    BASE_B2_ENV
+  );
+  assert.equal(superRes.status, 200);
+  assert.equal((await superRes.json()).b2Verified, true);
+
+  // Lower roles, inactive SUPER_ADMIN with stale claim, and plain STUDENT -> 403
+  const deniedCases = [
+    ['v_admin', { abkRole: 'SUPER_ADMIN' }], // admins/{uid} overrides stale claim
+    ['v_cm', {}],
+    ['v_teacher', {}],
+    ['v_viewer', {}],
+    ['v_disabled_super', { abkRole: 'SUPER_ADMIN' }],
+    ['v_student', {}],
+  ];
+  for (const [uid, extraClaims] of deniedCases) {
+    const token = await signTestJwt(privateKey, makeClaims(uid, `${uid}@midad.test`, extraClaims));
+    const res = await worker.fetch(
+      new Request('https://storage.midad.edu/b2/verify', {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+      BASE_B2_ENV
+    );
+    assert.equal(res.status, 403, `Expected 403 for ${uid} on GET /b2/verify`);
+  }
+});
+

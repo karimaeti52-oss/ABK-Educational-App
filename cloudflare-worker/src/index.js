@@ -745,6 +745,18 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const b2AllocatedBytes = limits.b2StorageLimitGb * GIB;
 
       if (request.method === 'GET' && path === '/b2/verify') {
+        if (auth.role !== 'SUPER_ADMIN') {
+          return jsonResponse(
+            {
+              ok: false,
+              error: 'اختبار الاتصال الفعلي مع Backblaze B2 (/b2/verify) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.',
+              code: 'FORBIDDEN_SUPER_ADMIN_ONLY',
+            },
+            403,
+            request,
+            env
+          );
+        }
         const b2Diag = diagnoseB2Config(env);
         const checkedAt = new Date().toISOString();
         if (!limits.b2WorkerConfigured) {

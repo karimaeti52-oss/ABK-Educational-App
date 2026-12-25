@@ -1286,7 +1286,7 @@ export function MediaLibrarySection({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-[#0F294A] hover:bg-slate-50 disabled:opacity-40"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingQuota ? 'animate-spin' : ''}`} />
-              التحقق من اتصال B2
+              تحديث حصة B2
             </button>
           </div>
 
