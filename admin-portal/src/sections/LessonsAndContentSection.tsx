@@ -212,7 +212,14 @@ export function LessonsSection({
           videoUrl: videoUrl.trim(),
           videoSourceType,
           r2ObjectKey: r2ObjectKey.trim() || undefined,
-          storageProvider: r2ObjectKey.trim() ? storageProvider : undefined,
+          storageProvider: r2ObjectKey.trim()
+            ? !uploadedVideoMeta &&
+              editing?.storageProvider &&
+              (editing.videoUrl || '').trim() === videoUrl.trim() &&
+              (editing.r2ObjectKey || '').trim() === r2ObjectKey.trim()
+              ? editing.storageProvider
+              : storageProvider
+            : undefined,
           sizeBytes: sizeBytes ? Math.round(sizeBytes) : undefined,
           ...normalizeStatusFlags(status),
         },
@@ -676,7 +683,14 @@ export function MaterialsSection({
           coverUrl: coverUrl.trim() || undefined,
           fileUrl: fileUrl.trim(),
           r2ObjectKey: r2ObjectKey.trim() || undefined,
-          storageProvider: r2ObjectKey.trim() ? storageProvider : undefined,
+          storageProvider: r2ObjectKey.trim()
+            ? !uploadedPdfMeta &&
+              editing?.storageProvider &&
+              (editing.fileUrl || '').trim() === fileUrl.trim() &&
+              (editing.r2ObjectKey || '').trim() === r2ObjectKey.trim()
+              ? editing.storageProvider
+              : storageProvider
+            : undefined,
           sizeBytes: sizeBytes ? Math.round(sizeBytes) : undefined,
           ...normalizeStatusFlags(status),
         },

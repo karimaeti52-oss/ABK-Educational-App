@@ -636,7 +636,6 @@ export async function fetchJsonOrThrow(
 
 export async function verifyWorkerHealth({
   workerBaseUrl,
-  storageProvider,
   fetchImpl = fetch,
   signal,
   timeoutMs = 15_000,

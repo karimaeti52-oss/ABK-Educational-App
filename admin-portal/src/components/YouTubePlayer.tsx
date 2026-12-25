@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ExternalLink, Loader2, Play, X } from 'lucide-react';
 import { firebaseAuth } from '../firebase';
-import { fetchSignedB2Url, resolveActiveR2WorkerUrl } from '../services/r2UploadClient';
+import { fetchSignedB2Url, isLegacyR2FileUrl, resolveActiveR2WorkerUrl } from '../services/r2UploadClient';
 import type { PlatformConfig } from '../types';
 import {
   extractYouTubeVideoId,
@@ -57,6 +57,15 @@ export function AuthenticatedDirectVideo({
 
     if (!url) {
       setResolvedSrc(null);
+      return;
+    }
+
+    if (shouldAttachWorkerAuth(url, platformConfig) && isLegacyR2FileUrl(url)) {
+      setResolvedSrc(null);
+      setLoading(false);
+      setErrorMsg(
+        'هذا رابط قديم من Cloudflare R2 (/files/*) ولم يُحذف تلقائياً. تم إيقاف خدمة R2 في Worker واعتماد Backblaze B2 كمزود وحيد؛ لاستمرار التشغيل انقل الملف يدوياً إلى B2 أو حدّث الرابط لرابط HTTPS خارجي.'
+      );
       return;
     }
 

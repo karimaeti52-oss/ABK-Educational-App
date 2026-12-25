@@ -544,7 +544,14 @@ export function ExplanationsAndBlocksSection({
           durationLabel: blockDuration.trim() || undefined,
           fileSizeLabel: blockFileSize.trim() || undefined,
           r2ObjectKey: blockR2Key.trim() || undefined,
-          storageProvider: blockR2Key.trim() ? blockStorageProvider : undefined,
+          storageProvider: blockR2Key.trim()
+            ? !lastUploadedMeta &&
+              editingBlock?.storageProvider &&
+              (editingBlock.mediaUrl || '').trim() === blockMediaUrl.trim() &&
+              (editingBlock.r2ObjectKey || '').trim() === blockR2Key.trim()
+              ? editingBlock.storageProvider
+              : blockStorageProvider
+            : undefined,
           sizeBytes: blockSizeBytes ? Math.round(blockSizeBytes) : undefined,
           qaItems: isQa ? qaItems.filter((q) => q.question.trim() && q.answer.trim()) : undefined,
           quizQuestions: isQuiz ? quizQuestions.filter((q) => q.prompt.trim()) : undefined,

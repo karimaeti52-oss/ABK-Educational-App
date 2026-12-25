@@ -1287,7 +1287,7 @@ export function PlatformSettingsSection({
             {liveQuota?.b2?.errorCode && (
               <p className="mt-1 rounded-lg bg-white/70 px-2 py-1 text-[11px] font-mono text-rose-800">
                 errorCode: {liveQuota.b2.errorCode}
-                {liveQuota.b2.checkedAt ? ` • checkedAt: ${liveQuota.b2.checkedAt}` : ''}
+                {liveQuota.b2.connectionCheckedAt ? ` • checkedAt: ${liveQuota.b2.connectionCheckedAt}` : ''}
               </p>
             )}
             {!b2LiveVerified && cfg.b2Enabled === true && (
