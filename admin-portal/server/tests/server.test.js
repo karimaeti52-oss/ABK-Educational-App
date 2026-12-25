@@ -689,6 +689,107 @@ test('adminCliCore verifies and grants both Custom Claims and /admins/{uid} safe
   assert.equal(logs[0].action, 'GRANT_STAFF_ROLE');
 });
 
+test('syncAdminClaimFromDoc preserves unrelated Custom Claims and revokes refresh tokens when clearing disabled admin', async () => {
+  const { syncAdminClaimFromDoc } = await import('../adminCliCore.js');
+  const { loadConfig } = await import('../config.js');
+  const config = loadConfig({});
+
+  const adminsMap = new Map([
+    [
+      'uid_sync',
+      {
+        uid: 'uid_sync',
+        email: 'sync@example.com',
+        active: true,
+        role: 'SUPER_ADMIN',
+      },
+    ],
+  ]);
+  const usersMap = new Map([
+    ['uid_sync', { userId: 'uid_sync', email: 'sync@example.com', role: 'SUPER_ADMIN', accountStatus: 'ACTIVE' }],
+  ]);
+  const logs = [];
+  const revokedUids = [];
+  const authUser = {
+    uid: 'uid_sync',
+    email: 'sync@example.com',
+    displayName: 'Sync Owner',
+    emailVerified: true,
+    disabled: false,
+    customClaims: { customTenant: 'midad-main', betaFlag: true },
+  };
+
+  const auth = {
+    async getUser(uid) {
+      if (uid !== authUser.uid) throw new Error('not found');
+      return authUser;
+    },
+    async setCustomUserClaims(uid, claims) {
+      if (uid === authUser.uid) authUser.customClaims = claims;
+    },
+    async revokeRefreshTokens(uid) {
+      revokedUids.push(uid);
+    },
+  };
+
+  const db = {
+    collection(name) {
+      return {
+        doc(id) {
+          return {
+            async get() {
+              const map = name === 'admins' ? adminsMap : usersMap;
+              return map.has(id) ? { exists: true, data: () => map.get(id) } : { exists: false, data: () => null };
+            },
+          };
+        },
+        async get() {
+          if (name === 'admins') {
+            return { docs: Array.from(adminsMap.entries()).map(([id, data]) => ({ id, data: () => data })) };
+          }
+          return { docs: [] };
+        },
+        async add(entry) {
+          logs.push(entry);
+        },
+      };
+    },
+  };
+
+  const FieldValueMock = { serverTimestamp: () => 'SERVER_TS' };
+
+  // 1) Sync active SUPER_ADMIN doc -> sets abkRole while preserving unrelated custom claims
+  const syncedState = await syncAdminClaimFromDoc({
+    auth,
+    db,
+    FieldValue: FieldValueMock,
+    config,
+    uid: 'uid_sync',
+  });
+  assert.equal(syncedState.customClaims.abkRole, 'SUPER_ADMIN');
+  assert.equal(authUser.customClaims.customTenant, 'midad-main');
+  assert.equal(authUser.customClaims.betaFlag, true);
+  assert.equal(revokedUids.length, 0);
+  assert.equal(logs.at(-1).action, 'SYNC_ADMIN_CLAIM_FROM_DOC');
+
+  // 2) Disable admins/{uid} -> resets abkRole to STUDENT, preserves unrelated claims, revokes refresh tokens
+  adminsMap.set('uid_sync', { ...adminsMap.get('uid_sync'), active: false });
+  const clearedState = await syncAdminClaimFromDoc({
+    auth,
+    db,
+    FieldValue: FieldValueMock,
+    config,
+    uid: 'uid_sync',
+  });
+  assert.equal(clearedState.customClaims.abkRole, null);
+  assert.equal(authUser.customClaims.abkRole, 'STUDENT');
+  assert.deepEqual(authUser.customClaims.abkPermissions, []);
+  assert.equal(authUser.customClaims.customTenant, 'midad-main');
+  assert.equal(authUser.customClaims.betaFlag, true);
+  assert.deepEqual(revokedUids, ['uid_sync']);
+  assert.equal(logs.at(-1).action, 'SYNC_CLEAR_DISABLED_ADMIN_CLAIM');
+});
+
 test('loadConfig leaves service account key fields empty so Firebase Admin SDK uses ADC/WIF', async () => {
   const { loadConfig } = await import('../config.js');
   const cfg = loadConfig({

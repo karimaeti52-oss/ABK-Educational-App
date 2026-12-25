@@ -1500,3 +1500,505 @@ test('Worker separates static /health config from live /b2/verify ListObjectsV2 
   assert.equal(badXmlJson.b2Verified, false);
   assert.equal(badXmlJson.errorCode, 'InvalidXmlResponse');
 });
+
+test('B2 AWS SigV4 matches official AWS S3 test vectors bit-for-bit', async () => {
+  const accessKeyId = 'AKIAIOSFODNN7EXAMPLE';
+  const secretAccessKey = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY';
+  const fixedNow = new Date('2013-05-24T00:00:00.000Z');
+
+  // Official AWS S3 SigV4 vector 1: GET Object with Range header
+  const getHeaders = await signS3Request({
+    method: 'GET',
+    url: 'https://examplebucket.s3.amazonaws.com/test.txt',
+    region: 'us-east-1',
+    accessKeyId,
+    secretAccessKey,
+    headers: { Range: 'bytes=0-9' },
+    now: fixedNow,
+  });
+  assert.equal(
+    /Signature=([a-f0-9]{64})$/.exec(getHeaders.get('Authorization') || '')?.[1],
+    'f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41'
+  );
+
+  // Official AWS S3 SigV4 vector 2: GET Bucket List Objects
+  const listHeaders = await signS3Request({
+    method: 'GET',
+    url: 'https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J',
+    region: 'us-east-1',
+    accessKeyId,
+    secretAccessKey,
+    now: fixedNow,
+  });
+  assert.equal(
+    /Signature=([a-f0-9]{64})$/.exec(listHeaders.get('Authorization') || '')?.[1],
+    '34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7'
+  );
+});
+
+test('B2 ListObjectsV2 canonicalizes wire URL, encodes RFC 3986 chars/Arabic/duplicates, and omits Host header override', async () => {
+  const fixedNow = new Date('2026-12-25T10:15:30.000Z');
+  const accessKeyId = '005test_key_id';
+  const secretAccessKey = 'K005test_app_key_secret';
+  const region = 'us-east-005';
+  const host = 's3.us-east-005.backblazeb2.com';
+  const bucketPath = '/midad-edu-media-2026/';
+
+  // Unsorted query params + continuation-token with +, /, = + RFC 3986 special chars + duplicate keys
+  const rawUrl =
+    `https://${host}${bucketPath}` +
+    `?prefix=${encodeURIComponent("درس !'()*~ 01")}` +
+    `&list-type=2` +
+    `&continuation-token=${encodeURIComponent('abc+def/ghi=01')}` +
+    `&max-keys=1000` +
+    `&a=2&a=1`;
+  const canonicalQuery = buildCanonicalQueryString(new URL(rawUrl));
+  assert.equal(
+    canonicalQuery,
+    `a=1&a=2&continuation-token=abc%2Bdef%2Fghi%3D01&list-type=2&max-keys=1000&prefix=%D8%AF%D8%B1%D8%B3%20%21%27%28%29%2A~%2001`
+  );
+
+  // Verify signedFetch sends exact canonicalized wireUrl matching what was signed, without overriding Host header
+  const captured = [];
+  const client = createB2S3Client(BASE_B2_ENV, async (url, init = {}) => {
+    captured.push({ url: String(url), headers: new Headers(init.headers || {}) });
+    return new Response(
+      '<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>',
+      { status: 200, headers: { 'content-type': 'application/xml' } }
+    );
+  });
+  await client.verifyConnection();
+  assert.equal(captured.length, 1);
+  assert.equal(
+    captured[0].url,
+    'https://s3.us-east-005.backblazeb2.com/midad-edu-media-2026/?list-type=2&max-keys=1'
+  );
+  // Host header must NOT be explicitly forced on fetch init Headers in Workers runtime
+  assert.equal(captured[0].headers.has('host'), false);
+
+  // Cross-check exact SigV4 signature for unsorted ListObjectsV2 URL with special chars & Arabic prefix
+  const signedHeaders = await signS3Request({
+    method: 'GET',
+    url: rawUrl,
+    region,
+    accessKeyId,
+    secretAccessKey,
+    now: fixedNow,
+  });
+  const auth = signedHeaders.get('Authorization') || '';
+  const actualSig = /Signature=([a-f0-9]{64})$/.exec(auth)?.[1];
+  assert.ok(actualSig);
+
+  const amzDate = '20261225T101530Z';
+  const dateStamp = '20261225';
+  const emptyHash = nodeSha256Hex('');
+  const canonicalRequest = [
+    'GET',
+    bucketPath,
+    canonicalQuery,
+    `host:${host}\nx-amz-content-sha256:${emptyHash}\nx-amz-date:${amzDate}\n`,
+    'host;x-amz-content-sha256;x-amz-date',
+    emptyHash,
+  ].join('\n');
+  const scope = `${dateStamp}/${region}/s3/aws4_request`;
+  const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, nodeSha256Hex(canonicalRequest)].join('\n');
+  const kDate = nodeHmac(`AWS4${secretAccessKey}`, dateStamp);
+  const kRegion = nodeHmac(kDate, region);
+  const kService = nodeHmac(kRegion, 's3');
+  const kSigning = nodeHmac(kService, 'aws4_request');
+  const expectedSig = cryptoNode.createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+  assert.equal(actualSig, expectedSig);
+});
+
+test('diagnoseB2Config flags quotes, whitespace, invisible Unicode, and swapped credentials without leaking secrets', () => {
+  const quotedKey = '"005quoted_secret_key_id"';
+  const spacedSecret = 'K005secret with space';
+  const diag1 = diagnoseB2Config({
+    ...BASE_B2_ENV,
+    B2_KEY_ID: quotedKey,
+    B2_APPLICATION_KEY: spacedSecret,
+  });
+  assert.equal(diag1.valid, false);
+  assert.ok(diag1.invalidVars.includes('B2_KEY_ID'));
+  assert.ok(diag1.invalidVars.includes('B2_APPLICATION_KEY'));
+  assert.ok(diag1.credentialIssues.some((msg) => msg.includes('B2_KEY_ID')));
+  assert.ok(diag1.credentialIssues.some((msg) => msg.includes('B2_APPLICATION_KEY')));
+  const serialized1 = JSON.stringify(diag1);
+  assert.equal(serialized1.includes('quoted_secret_key_id'), false);
+  assert.equal(serialized1.includes('with space'), false);
+
+  const invisibleKey = '005key\u200Bhidden';
+  const diag2 = diagnoseB2Config({
+    ...BASE_B2_ENV,
+    B2_KEY_ID: invisibleKey,
+    B2_APPLICATION_KEY: 'K005clean_app_key',
+  });
+  assert.equal(diag2.valid, false);
+  assert.ok(diag2.invalidVars.includes('B2_KEY_ID'));
+  assert.equal(JSON.stringify(diag2).includes('hidden'), false);
+
+  const diagSwapped = diagnoseB2Config({
+    ...BASE_B2_ENV,
+    B2_KEY_ID: 'K005actually_an_app_key',
+    B2_APPLICATION_KEY: '005actually_a_key_id',
+  });
+  assert.ok(diagSwapped.credentialIssues.includes('B2_CREDENTIALS_POSSIBLY_SWAPPED'));
+  assert.equal(JSON.stringify(diagSwapped).includes('actually_an_app_key'), false);
+  assert.equal(JSON.stringify(diagSwapped).includes('actually_a_key_id'), false);
+});
+
+test('Worker /b2/verify handles 403 SignatureDoesNotMatch XML attributes, gives actionable hint, and redacts credentials/signatures', async () => {
+  clearJwksCacheForTests();
+  clearLimitsCacheForTests();
+  const { privateKey, publicJwk } = await generateTestKeyPair();
+  const b2Store = createMockB2S3Store();
+  const secretKeyId = '005sig_test_key_id_secret';
+  const secretAppKey = 'K005sig_test_app_key_secret';
+  const fakeSignature = 'a'.repeat(64);
+  const envB2 = {
+    ...BASE_B2_ENV,
+    B2_KEY_ID: secretKeyId,
+    B2_APPLICATION_KEY: secretAppKey,
+  };
+
+  const baseFetch = createMockFetch({
+    publicJwk,
+    b2Store,
+    firestoreDocs: {
+      'documents/admins/owner_sig': {
+        uid: { stringValue: 'owner_sig' },
+        active: { booleanValue: true },
+        role: { stringValue: 'SUPER_ADMIN' },
+      },
+    },
+  });
+
+  const worker = createWorkerHandler({
+    fetchImpl: async (url, init = {}) => {
+      const strUrl = String(url);
+      if (strUrl.includes('backblazeb2.com') && strUrl.includes('list-type=2')) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?><Error xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match for AWS4-HMAC-SHA256 Credential=${secretKeyId}/20261225/us-east-005/s3/aws4_request, SignedHeaders=host;x-amz-date, Signature=${fakeSignature} secret=${secretAppKey}</Message></Error>`,
+          { status: 403, headers: { 'content-type': 'application/xml' } }
+        );
+      }
+      return baseFetch(url, init);
+    },
+  });
+
+  const ownerToken = await signTestJwt(privateKey, makeClaims('owner_sig', 'owner@midad.test'));
+  const res = await worker.fetch(
+    new Request('https://storage.midad.edu/b2/verify', {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    }),
+    envB2
+  );
+  const rawBody = await res.text();
+  assert.equal(res.status, 503);
+  assert.equal(rawBody.includes(secretKeyId), false);
+  assert.equal(rawBody.includes(secretAppKey), false);
+  assert.equal(rawBody.includes(fakeSignature), false);
+  assert.equal(rawBody.includes('AWS4-HMAC-SHA256 Credential='), false);
+
+  const json = JSON.parse(rawBody);
+  assert.equal(json.b2Verified, false);
+  assert.equal(json.errorCode, 'SignatureDoesNotMatch');
+  assert.ok(String(json.error || '').includes('B2_APPLICATION_KEY'));
+});
+
+test('LEGACY_R2_READONLY_BUCKET allows GET/HEAD /files/* with full auth/ban/Range 206 parity and strictly blocks all R2 writes/deletes', async () => {
+  clearJwksCacheForTests();
+  clearLimitsCacheForTests();
+  const { privateKey, publicJwk } = await generateTestKeyPair();
+  const b2Store = createMockB2S3Store();
+
+  const legacyObjects = new Map([
+    [
+      'videos/legacy_lesson.mp4',
+      {
+        bytes: new Uint8Array([10, 20, 30, 40, 50, 60, 70, 80]),
+        contentType: 'video/mp4',
+        customMetadata: { accessLevel: 'private' },
+        etag: '"legacy-vid-1"',
+      },
+    ],
+    [
+      'branding/legacy_logo.png',
+      {
+        bytes: new Uint8Array([137, 80, 78, 71]),
+        contentType: 'image/png',
+        customMetadata: { accessLevel: 'public' },
+        etag: '"legacy-logo-1"',
+      },
+    ],
+  ]);
+
+  let forbiddenWriteCalls = 0;
+  const legacyReadOnlyBucket = {
+    async head(key) {
+      const rec = legacyObjects.get(key);
+      if (!rec) return null;
+      return {
+        key,
+        size: rec.bytes.byteLength,
+        httpMetadata: { contentType: rec.contentType },
+        customMetadata: rec.customMetadata,
+        httpEtag: rec.etag,
+      };
+    },
+    async get(key, opts) {
+      const rec = legacyObjects.get(key);
+      if (!rec) return null;
+      const slice = opts?.range
+        ? rec.bytes.slice(opts.range.offset, opts.range.offset + opts.range.length)
+        : rec.bytes;
+      return {
+        key,
+        size: rec.bytes.byteLength,
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(slice);
+            controller.close();
+          },
+        }),
+      };
+    },
+    async put() {
+      forbiddenWriteCalls += 1;
+      throw new Error('R2 put must never be called');
+    },
+    async delete() {
+      forbiddenWriteCalls += 1;
+      throw new Error('R2 delete must never be called');
+    },
+    async createMultipartUpload() {
+      forbiddenWriteCalls += 1;
+      throw new Error('R2 multipart must never be called');
+    },
+  };
+
+  const envWithLegacyR2 = {
+    ...BASE_B2_ENV,
+    LEGACY_R2_READONLY_BUCKET: legacyReadOnlyBucket,
+  };
+
+  let firestoreErrorSuffix = null;
+  const worker = createWorkerHandler({
+    fetchImpl: async (url, init = {}) =>
+      createMockFetch({
+        publicJwk,
+        b2Store,
+        firestoreErrorSuffix,
+        firestoreDocs: {
+          'documents/users/banned_legacy': { accountStatus: { stringValue: 'BANNED' } },
+          'documents/admins/admin_legacy': {
+            uid: { stringValue: 'admin_legacy' },
+            active: { booleanValue: true },
+            role: { stringValue: 'SUPER_ADMIN' },
+          },
+        },
+      })(url, init),
+  });
+
+  const studentToken = await signTestJwt(privateKey, makeClaims('student_legacy', 'student@midad.test'));
+  const bannedToken = await signTestJwt(privateKey, makeClaims('banned_legacy', 'banned@midad.test'));
+  const adminToken = await signTestJwt(privateKey, makeClaims('admin_legacy', 'admin@midad.test'));
+
+  // /health keeps B2 as primaryProvider, removes r2Bound, reports legacyR2ReadOnlyBound: true
+  const healthJson = await (
+    await worker.fetch(new Request('https://storage.midad.edu/health'), envWithLegacyR2)
+  ).json();
+  assert.equal(healthJson.primaryProvider, 'b2');
+  assert.equal('r2Bound' in healthJson, false);
+  assert.equal(healthJson.legacyR2ReadOnlyBound, true);
+
+  // Unauthenticated read to private legacy file -> 401
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4'),
+        envWithLegacyR2
+      )
+    ).status,
+    401
+  );
+
+  // Query param ?token= must be ignored / rejected -> 401
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request(
+          `https://storage.midad.edu/files/videos/legacy_lesson.mp4?token=${encodeURIComponent(studentToken)}`
+        ),
+        envWithLegacyR2
+      )
+    ).status,
+    401
+  );
+
+  // Unauthenticated missing key -> 401 (no enumeration)
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://storage.midad.edu/files/videos/nonexistent.mp4'),
+        envWithLegacyR2
+      )
+    ).status,
+    401
+  );
+
+  // Banned student -> 403
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4', {
+          headers: { Authorization: `Bearer ${bannedToken}` },
+        }),
+        envWithLegacyR2
+      )
+    ).status,
+    403
+  );
+
+  // Firestore status check failure -> 503 fail-closed
+  firestoreErrorSuffix = 'documents/users/student_legacy';
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4', {
+          headers: { Authorization: `Bearer ${studentToken}` },
+        }),
+        envWithLegacyR2
+      )
+    ).status,
+    503
+  );
+  firestoreErrorSuffix = null;
+
+  // Authenticated student: full GET 200
+  const getRes = await worker.fetch(
+    new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4', {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(getRes.status, 200);
+  assert.equal(getRes.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(getRes.headers.get('X-Storage-Provider'), 'r2-legacy-readonly');
+  assert.deepEqual(
+    Array.from(new Uint8Array(await getRes.arrayBuffer())),
+    [10, 20, 30, 40, 50, 60, 70, 80]
+  );
+
+  // Authenticated student: Range 206 GET & HEAD + 416 invalid range
+  const rangeRes = await worker.fetch(
+    new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4', {
+      headers: { Authorization: `Bearer ${studentToken}`, Range: 'bytes=2-5' },
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(rangeRes.status, 206);
+  assert.equal(rangeRes.headers.get('Content-Range'), 'bytes 2-5/8');
+  assert.deepEqual(Array.from(new Uint8Array(await rangeRes.arrayBuffer())), [30, 40, 50, 60]);
+
+  const headRes = await worker.fetch(
+    new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4', {
+      method: 'HEAD',
+      headers: { Authorization: `Bearer ${studentToken}`, Range: 'bytes=0-3' },
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(headRes.status, 206);
+  assert.equal(headRes.headers.get('Content-Length'), '4');
+
+  const badRangeRes = await worker.fetch(
+    new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4', {
+      headers: { Authorization: `Bearer ${studentToken}`, Range: 'bytes=100-200' },
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(badRangeRes.status, 416);
+
+  // Explicit public legacy branding asset readable without auth token
+  const publicRes = await worker.fetch(
+    new Request('https://storage.midad.edu/files/branding/legacy_logo.png'),
+    envWithLegacyR2
+  );
+  assert.equal(publicRes.status, 200);
+  assert.equal(publicRes.headers.get('Cache-Control'), 'public, max-age=3600');
+
+  // Authenticated missing key -> 404
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://storage.midad.edu/files/videos/missing.mp4', {
+          headers: { Authorization: `Bearer ${studentToken}` },
+        }),
+        envWithLegacyR2
+      )
+    ).status,
+    404
+  );
+
+  // All non-GET/HEAD/OPTIONS methods on /files/* MUST fail with 405 R2_READONLY
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+    const blockedRes = await worker.fetch(
+      new Request('https://storage.midad.edu/files/videos/legacy_lesson.mp4', {
+        method,
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
+      envWithLegacyR2
+    );
+    assert.equal(blockedRes.status, 405, `Expected 405 for ${method} /files/*`);
+    assert.equal(blockedRes.headers.get('Allow'), 'GET, HEAD, OPTIONS');
+    assert.equal((await blockedRes.json()).code, 'R2_READONLY');
+  }
+
+  // Write/multipart/delete routes still reject provider=r2 (400 R2_REMOVED) and route new uploads to B2 only
+  const r2Upload = await worker.fetch(
+    new Request('https://storage.midad.edu/upload?fileName=new.mp4&folder=videos&provider=r2', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'video/mp4' },
+      body: new Uint8Array([1, 2, 3]),
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(r2Upload.status, 400);
+  assert.equal((await r2Upload.json()).code, 'R2_REMOVED');
+
+  const r2Init = await worker.fetch(
+    new Request('https://storage.midad.edu/multipart/init', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileName: 'a.mp4', contentType: 'video/mp4', sizeBytes: 1024, provider: 'r2' }),
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(r2Init.status, 400);
+  assert.equal((await r2Init.json()).code, 'R2_REMOVED');
+
+  const r2Del = await worker.fetch(
+    new Request('https://storage.midad.edu/object?key=videos/a.mp4&provider=r2', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(r2Del.status, 400);
+  assert.equal((await r2Del.json()).code, 'R2_REMOVED');
+
+  const normalUpload = await worker.fetch(
+    new Request('https://storage.midad.edu/upload?fileName=fresh_b2.mp4&folder=videos', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'video/mp4' },
+      body: new Uint8Array([9, 8, 7]),
+    }),
+    envWithLegacyR2
+  );
+  assert.equal(normalUpload.status, 201);
+  const normalJson = await normalUpload.json();
+  assert.equal(normalJson.storageProvider, 'b2');
+  assert.ok(normalJson.publicUrl.includes('/b2/files/'));
+  assert.equal(forbiddenWriteCalls, 0);
+});
+

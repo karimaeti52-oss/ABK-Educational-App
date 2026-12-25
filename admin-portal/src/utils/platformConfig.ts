@@ -748,8 +748,16 @@ export function formatPlatformSettingsSaveError(
     return 'رفضت قواعد Firestore حفظ الإعدادات (permission-denied) بسبب مشكلة تنسيق في وثيقة admins/{uid}. نظّف حقل role أو uid في Firebase Console ثم أعد المحاولة.';
   }
 
+  if (preflight?.diagnosis?.conflictCheck.conflictType === 'DOC_WITHOUT_VALID_CLAIM') {
+    const appCheckNote =
+      preflight.appCheck && !preflight.appCheck.siteKeyConfigured
+        ? ' كما أن VITE_RECAPTCHA_SITE_KEY غير مضبوط في حزمة المتصفح (تحقق هل App Check Enforcement مفعّل فعلاً على Firestore أم لا).'
+        : '';
+    return `رفضت Firestore الحفظ (${code || 'permission-denied'}) على ${PLATFORM_CONFIG_DOC_PATH} في القاعدة ${targetDb} رغم أن وثيقة admins/{uid} نشطة بدور ${preflight.resolvedRole || 'SUPER_ADMIN'}. الأسباب المحتملة: (1) قواعد firestore.rules المنشورة على القاعدة المسماة قديمة (لا تطابق الملف الحالي أو تعتمد على abkRole فقط أو لا تشمل حقول B2 الجديدة)، أو (2) Custom Claim (abkRole) غير مضبوط في التوكن الحالي — شغّل المزامنة ثم حدّث التوكن.${appCheckNote}`;
+  }
+
   if (preflight?.appCheck && !preflight.appCheck.siteKeyConfigured) {
-    return `رفضت Firestore الحفظ (${code || 'permission-denied'}) رغم اجتياز فحص الصلاحية المحلي للوثيقة على القاعدة ${targetDb}. قد يكون السبب: (1) فرض App Check مفعّل على Firestore في Firebase Console دون ضبط VITE_RECAPTCHA_SITE_KEY في Cloudflare Pages، أو (2) أن أحدث firestore.rules لم تُنشر بعد على القاعدة المسماة ${targetDb}.`;
+    return `رفضت Firestore الحفظ (${code || 'permission-denied'}) رغم اجتياز فحص الصلاحية المحلي للوثيقة على القاعدة ${targetDb}. الأسباب المحتملة: (1) أن أحدث firestore.rules لم تُنشر بعد على القاعدة المسماة ${targetDb}، أو (2) فرض App Check مفعّل على Firestore في Firebase Console دون ضبط VITE_RECAPTCHA_SITE_KEY وVITE_FIREBASE_APP_ID الخاص بتطبيق الويب.`;
   }
 
   return `رفضت قواعد Firestore حفظ إعدادات المنصة (${code || 'permission-denied'}) على المسار ${PLATFORM_CONFIG_DOC_PATH} في القاعدة ${targetDb}. تأكد من نشر firestore.rules على القاعدة المسماة، وأن وثيقة admins/{uid} نشطة (active=true boolean، uid مطابق، role=SUPER_ADMIN)، ثم حدّث التوكن وأعد المحاولة.`;

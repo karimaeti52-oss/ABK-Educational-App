@@ -93,6 +93,10 @@ function sanitizeErrorDetail(message, env) {
   for (const secret of secrets) {
     clean = clean.split(secret).join('[REDACTED]');
   }
+  clean = clean
+    .replace(/AWS4-HMAC-SHA256[^\r\n]*/gi, 'AWS4-HMAC-SHA256 [REDACTED]')
+    .replace(/Signature=[a-f0-9]{16,}/gi, 'Signature=[REDACTED]')
+    .replace(/Credential=[^,\s]+/gi, 'Credential=[REDACTED]');
   return clean;
 }
 
@@ -397,14 +401,155 @@ async function handleB2MediaRead({ request, env, fetchImpl, path }) {
   return new Response(b2Response.body, { status: 200, headers });
 }
 
+function getLegacyReadOnlyR2Bucket(env) {
+  const bucket = env?.LEGACY_R2_READONLY_BUCKET;
+  if (!bucket || typeof bucket.head !== 'function' || typeof bucket.get !== 'function') {
+    return null;
+  }
+  return bucket;
+}
+
+async function handleLegacyR2ReadOnly({ request, env, fetchImpl, path }) {
+  const bucket = getLegacyReadOnlyR2Bucket(env);
+  if (!bucket) {
+    return jsonResponse(
+      {
+        error:
+          'تم إيقاف Cloudflare R2 لعدم ربط LEGACY_R2_READONLY_BUCKET. الملفات المعتمدة متاحة عبر Backblaze B2 (/b2/files/*) أو روابط HTTPS الخارجية.',
+        code: 'R2_REMOVED',
+      },
+      410,
+      request,
+      env
+    );
+  }
+
+  let objectKey = '';
+  try {
+    objectKey = decodeObjectKeyFromPath(path, '/files/');
+  } catch {
+    return jsonResponse({ error: 'مسار الملف غير صالح.' }, 400, request, env);
+  }
+  if (!isValidObjectKey(objectKey)) {
+    return jsonResponse({ error: 'مسار الملف غير صالح.' }, 400, request, env);
+  }
+
+  const readMode = String(env?.READ_ACCESS_MODE || 'authenticated').trim().toLowerCase();
+  const readerCheck = await checkReaderAccess(request, env, fetchImpl);
+  if (!readerCheck.ok) {
+    return readerCheck.response;
+  }
+
+  let headObj = null;
+  try {
+    headObj = await bucket.head(objectKey);
+  } catch (err) {
+    return jsonResponse(
+      {
+        error: 'تعذر الوصول إلى ملف R2 القديم حالياً.',
+        code: 'R2_LEGACY_UNAVAILABLE',
+        detail: sanitizeErrorDetail(err?.message, env),
+      },
+      503,
+      request,
+      env
+    );
+  }
+
+  const isExplicitPublic =
+    String(headObj?.customMetadata?.accessLevel || '').trim().toLowerCase() === 'public';
+
+  if (readMode === 'authenticated' && !readerCheck.hasToken && !isExplicitPublic) {
+    // Uniform 401 prevents unauthorized student media reads and key enumeration.
+    return jsonResponse({ error: 'يرجى تسجيل الدخول لمشاهدة هذا الملف.' }, 401, request, env);
+  }
+
+  if (!headObj) {
+    return jsonResponse({ error: 'الملف غير موجود في أرشيف R2 القديم.' }, 404, request, env);
+  }
+
+  const totalSize = Number(headObj.size || 0);
+  const contentType = guessContentTypeFromKey(objectKey, headObj.httpMetadata?.contentType);
+  const rangeHeader = request.headers.get('Range');
+  const parsedRange = parseHttpRangeHeader(rangeHeader, totalSize);
+
+  if (parsedRange.type === 'invalid' || parsedRange.type === 'unsatisfiable') {
+    const headers = buildCorsHeaders(request, env, true);
+    headers.set('Content-Range', `bytes */${totalSize}`);
+    headers.set('Accept-Ranges', 'bytes');
+    return new Response(null, { status: 416, headers });
+  }
+
+  const headers = buildCorsHeaders(request, env, true);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Type', contentType);
+  headers.set('Cache-Control', isExplicitPublic ? 'public, max-age=3600' : 'private, no-store');
+  headers.set('X-Storage-Provider', 'r2-legacy-readonly');
+  if (headObj.httpEtag) {
+    headers.set('ETag', headObj.httpEtag);
+  } else if (headObj.etag) {
+    headers.set('ETag', headObj.etag);
+  }
+
+  if (request.method === 'HEAD') {
+    if (parsedRange.type === 'partial') {
+      headers.set(
+        'Content-Range',
+        `bytes ${parsedRange.offset}-${parsedRange.end}/${parsedRange.totalSize}`
+      );
+      headers.set('Content-Length', String(parsedRange.length));
+      return new Response(null, { status: 206, headers });
+    }
+    headers.set('Content-Length', String(totalSize));
+    return new Response(null, { status: 200, headers });
+  }
+
+  let r2Obj = null;
+  try {
+    r2Obj =
+      parsedRange.type === 'partial'
+        ? await bucket.get(objectKey, {
+            range: { offset: parsedRange.offset, length: parsedRange.length },
+          })
+        : await bucket.get(objectKey);
+  } catch (err) {
+    return jsonResponse(
+      {
+        error: 'تعذر قراءة ملف R2 القديم حالياً.',
+        code: 'R2_LEGACY_UNAVAILABLE',
+        detail: sanitizeErrorDetail(err?.message, env),
+      },
+      503,
+      request,
+      env
+    );
+  }
+
+  if (!r2Obj) {
+    return jsonResponse({ error: 'الملف غير موجود في أرشيف R2 القديم.' }, 404, request, env);
+  }
+
+  if (parsedRange.type === 'partial') {
+    headers.set(
+      'Content-Range',
+      `bytes ${parsedRange.offset}-${parsedRange.end}/${parsedRange.totalSize}`
+    );
+    headers.set('Content-Length', String(parsedRange.length));
+    return new Response(r2Obj.body, { status: 206, headers });
+  }
+  headers.set('Content-Length', String(totalSize));
+  return new Response(r2Obj.body, { status: 200, headers });
+}
+
 export function createWorkerHandler({ fetchImpl = fetch } = {}) {
   return {
     async fetch(request, env) {
       try {
         const url = new URL(request.url);
         const path = url.pathname;
+        const isLegacyR2Path = path.startsWith('/files/');
         const isLegacyR2Read =
-          (request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/files/');
+          (request.method === 'GET' || request.method === 'HEAD') && isLegacyR2Path;
         const isB2Read =
           (request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/b2/files/');
         const isMediaRead = isLegacyR2Read || isB2Read;
@@ -412,13 +557,14 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         if (request.method === 'OPTIONS') {
           return new Response(null, {
             status: 204,
-            headers: buildCorsHeaders(request, env, isMediaRead),
+            headers: buildCorsHeaders(request, env, isMediaRead || isLegacyR2Path),
           });
         }
 
         if (request.method === 'GET' && path === '/health') {
           const limits = normalizeEnvLimits(env);
           const b2Diag = diagnoseB2Config(env);
+          const legacyR2ReadOnlyBound = Boolean(getLegacyReadOnlyR2Bucket(env));
           const b2VerificationState = !b2Diag.enabledFlag
             ? 'disabled'
             : !b2Diag.valid
@@ -433,6 +579,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
               primaryProvider: 'b2',
               readAccessMode: String(env?.READ_ACCESS_MODE || 'authenticated').trim().toLowerCase(),
               b2Bound: limits.b2CredentialsConfigured,
+              legacyR2ReadOnlyBound,
               // /health is public and fast: it validates static env configuration only, NOT live B2 S3 connectivity.
               verified: false,
               connectionChecked: false,
@@ -452,6 +599,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
                 hasApplicationKey: b2Diag.hasApplicationKey,
                 missingVars: b2Diag.missingVars,
                 invalidVars: b2Diag.invalidVars,
+                credentialIssues: b2Diag.credentialIssues,
               },
               limits,
             },
@@ -462,19 +610,30 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         }
 
         // ---------------------------------------------------------
-        // GET / HEAD /files/* (Legacy R2 route — permanently removed)
+        // GET / HEAD /files/* (Optional Legacy R2 read-only transition)
+        // Any write/delete method on /files/* is strictly rejected (405).
         // ---------------------------------------------------------
-        if (isLegacyR2Read) {
-          return jsonResponse(
-            {
-              error:
-                'تم إيقاف Cloudflare R2 وإزالة ربط MEDIA_BUCKET. الملفات المعتمدة متاحة عبر Backblaze B2 (/b2/files/*) أو روابط HTTPS الخارجية.',
-              code: 'R2_REMOVED',
-            },
-            410,
+        if (isLegacyR2Path) {
+          if (!isLegacyR2Read) {
+            const resp = jsonResponse(
+              {
+                error:
+                  'مسار R2 القديم (/files/*) للقراءة فقط (GET/HEAD). ممنوع الرفع أو التعديل أو الحذف عبر R2؛ استخدم Backblaze B2 لجميع عمليات الكتابة.',
+                code: 'R2_READONLY',
+              },
+              405,
+              request,
+              env
+            );
+            resp.headers.set('Allow', 'GET, HEAD, OPTIONS');
+            return resp;
+          }
+          return await handleLegacyR2ReadOnly({
             request,
-            env
-          );
+            env,
+            fetchImpl,
+            path,
+          });
         }
 
         // ---------------------------------------------------------
@@ -645,6 +804,14 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         } catch (err) {
           const status = Number(err?.status) || 503;
           const errorCode = err?.s3Code || `HTTP_${status}`;
+          const baseErr = sanitizeErrorDetail(
+            err?.message || 'فشل اختبار الاتصال الفعلي مع Backblaze B2 عبر ListObjectsV2.',
+            env
+          );
+          const hint =
+            errorCode === 'SignatureDoesNotMatch'
+              ? ' | تحقق من تطابق B2_APPLICATION_KEY مع B2_KEY_ID داخل Cloudflare Worker Secrets وعدم وجود علامات اقتباس أو مسافات/محارف مخفية، وتأكد من مطابقة B2_ENDPOINT وB2_REGION للحاوية.'
+              : '';
           return jsonResponse(
             {
               ok: false,
@@ -655,11 +822,9 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
               b2Verified: false,
               verificationState: 'failed',
               checkedAt,
+              credentialIssues: b2Diag.credentialIssues,
               code: 'B2_VERIFY_FAILED',
-              error: sanitizeErrorDetail(
-                err?.message || 'فشل اختبار الاتصال الفعلي مع Backblaze B2 عبر ListObjectsV2.',
-                env
-              ),
+              error: `${baseErr}${hint}`,
               errorCode,
               httpStatus: status,
             },

@@ -54,14 +54,49 @@ export function resolveB2Config(env) {
   return { valid, endpoint, region, bucketName, accessKeyId, secretAccessKey };
 }
 
+const INVISIBLE_CHARS_RE = /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/;
+
+function inspectSecretFormat(rawValue, varName) {
+  const str = rawValue === undefined || rawValue === null ? '' : String(rawValue);
+  const issues = [];
+  if (!str.trim()) return { present: false, issues };
+  const trimmed = str.trim();
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    issues.push(`${varName}_HAS_SURROUNDING_QUOTES`);
+  }
+  if (/\s/.test(trimmed)) {
+    issues.push(`${varName}_HAS_INTERNAL_WHITESPACE`);
+  }
+  if (INVISIBLE_CHARS_RE.test(str)) {
+    issues.push(`${varName}_HAS_INVISIBLE_CHARS`);
+  }
+  if (/[^\x21-\x7E]/.test(trimmed)) {
+    issues.push(`${varName}_HAS_NON_ASCII_CHARS`);
+  }
+  return { present: true, issues };
+}
+
 export function diagnoseB2Config(env) {
   const endpoint = String(env?.B2_ENDPOINT || '').trim().replace(/\/+$/, '');
   const explicitRegion = String(env?.B2_REGION || '').trim().toLowerCase();
   const derivedRegion = deriveB2RegionFromEndpoint(endpoint);
   const region = explicitRegion || derivedRegion;
   const bucketName = String(env?.B2_BUCKET_NAME || '').trim();
-  const hasKeyId = String(env?.B2_KEY_ID || '').trim().length > 0;
-  const hasApplicationKey = String(env?.B2_APPLICATION_KEY || '').trim().length > 0;
+  const rawKeyId = String(env?.B2_KEY_ID || '');
+  const rawAppKey = String(env?.B2_APPLICATION_KEY || '');
+  const keyIdCheck = inspectSecretFormat(rawKeyId, 'B2_KEY_ID');
+  const appKeyCheck = inspectSecretFormat(rawAppKey, 'B2_APPLICATION_KEY');
+  const hasKeyId = keyIdCheck.present;
+  const hasApplicationKey = appKeyCheck.present;
+  const credentialIssues = [...keyIdCheck.issues, ...appKeyCheck.issues];
+  if (
+    hasKeyId &&
+    hasApplicationKey &&
+    rawKeyId.trim().startsWith('K') &&
+    !rawAppKey.trim().startsWith('K')
+  ) {
+    credentialIssues.push('B2_CREDENTIALS_POSSIBLY_SWAPPED');
+  }
   const rawFlag =
     env?.B2_ENABLED === undefined || env?.B2_ENABLED === null || String(env.B2_ENABLED).trim() === ''
       ? 'auto'
@@ -79,7 +114,9 @@ export function diagnoseB2Config(env) {
   else if (!isValidB2BucketName(bucketName)) invalidVars.push('B2_BUCKET_NAME');
 
   if (!hasKeyId) missingVars.push('B2_KEY_ID');
+  else if (keyIdCheck.issues.length > 0) invalidVars.push('B2_KEY_ID');
   if (!hasApplicationKey) missingVars.push('B2_APPLICATION_KEY');
+  else if (appKeyCheck.issues.length > 0) invalidVars.push('B2_APPLICATION_KEY');
 
   return {
     valid: missingVars.length === 0 && invalidVars.length === 0,
@@ -91,6 +128,7 @@ export function diagnoseB2Config(env) {
     hasApplicationKey,
     missingVars,
     invalidVars,
+    credentialIssues,
   };
 }
 
@@ -421,7 +459,7 @@ async function buildB2HttpError(operation, res) {
   let message = '';
   try {
     const text = (await res.text()).slice(0, 4096);
-    if (text && /<Error>/i.test(text)) {
+    if (text && /<Error[\s>]/i.test(text)) {
       code = extractFirstTag(text, 'Code');
       message = extractFirstTag(text, 'Message');
     }
@@ -454,9 +492,15 @@ export function createB2S3Client(env, fetchImpl = fetch) {
       bodyBytes = new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
     }
 
+    const parsedUrl = new URL(url);
+    const canonicalQuery = buildCanonicalQueryString(parsedUrl);
+    const wireUrl = canonicalQuery
+      ? `${parsedUrl.origin}${parsedUrl.pathname || '/'}?${canonicalQuery}`
+      : `${parsedUrl.origin}${parsedUrl.pathname || '/'}`;
+
     const signedHeaders = await signS3Request({
       method,
-      url,
+      url: wireUrl,
       region,
       accessKeyId,
       secretAccessKey,
@@ -471,7 +515,7 @@ export function createB2S3Client(env, fetchImpl = fetch) {
           ? bodyBytes
           : undefined;
 
-    return fetchImpl(url, {
+    return fetchImpl(wireUrl, {
       method,
       headers: signedHeaders,
       body: sendBody,

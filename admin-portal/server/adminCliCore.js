@@ -288,6 +288,9 @@ export async function syncAdminClaimFromDoc({
         abkRole: 'STUDENT',
         abkPermissions: [],
       });
+      if (typeof auth.revokeRefreshTokens === 'function') {
+        await auth.revokeRefreshTokens(targetUid).catch(() => {});
+      }
       await db.collection('auditLogs').add({
         actorUid: targetUid,
         actorEmail: userRecord.email || email,

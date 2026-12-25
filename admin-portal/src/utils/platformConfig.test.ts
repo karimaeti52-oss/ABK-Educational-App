@@ -289,4 +289,48 @@ test('formatPlatformSettingsSaveError diagnoses permission-denied clearly per st
     }
   );
   assert.match(appCheckCtxMsg, /فرض App Check/);
+
+  const docWithoutClaimMsg = formatPlatformSettingsSaveError(
+    permErr,
+    { role: 'SUPER_ADMIN', warnings: [] },
+    {
+      preflight: {
+        ok: true,
+        reasonCode: 'READY',
+        userMessage: 'OK',
+        databaseId: MIDAD_NAMED_FIRESTORE_DB_ID,
+        documentPath: 'platformConfig/main',
+        includesStorageSettings: true,
+        resolvedRole: 'SUPER_ADMIN',
+        requiredRole: 'SUPER_ADMIN',
+        diagnosis: {
+          hasActiveAdminDoc: true,
+          docRole: 'SUPER_ADMIN',
+          claimRole: null,
+          resolvedRole: 'SUPER_ADMIN',
+          conflictCheck: {
+            hasConflict: true,
+            conflictType: 'DOC_WITHOUT_VALID_CLAIM',
+            summary: 'Active admins/{uid} without abkRole claim',
+          },
+          warnings: [],
+        } as never,
+        schemaValidation: { valid: true, errors: [], includesStorageSettings: true },
+        appCheck: {
+          siteKeyConfigured: false,
+          sdkInitialized: false,
+          initError: null,
+          tokenReady: null,
+          tokenError: null,
+        },
+        findings: [],
+        warnings: [],
+      },
+    }
+  );
+  assert.match(docWithoutClaimMsg, /firestore\.rules/);
+  assert.match(docWithoutClaimMsg, /abkRole/);
+  assert.match(docWithoutClaimMsg, /B2/);
+  assert.match(docWithoutClaimMsg, /VITE_RECAPTCHA_SITE_KEY/);
+  assert.match(docWithoutClaimMsg, /تحقق هل App Check Enforcement مفعّل/);
 });

@@ -3,8 +3,12 @@ main = "src/index.js"
 compatibility_date = "2025-02-01"
 workers_dev = true
 
-# Backblaze B2 is the sole storage provider for Midad Educational App.
-# Cloudflare R2 / MEDIA_BUCKET binding has been permanently removed.
+# Backblaze B2 is the sole active storage provider for all new uploads, edits, deletes, and multipart operations.
+# Legacy Cloudflare R2 read-only compatibility (optional, GET/HEAD /files/* ONLY — never writes/deletes):
+# Uncomment and set your existing legacy R2 bucket name ONLY if you still need to serve old /files/* links during migration:
+# [[r2_buckets]]
+# binding = "LEGACY_R2_READONLY_BUCKET"
+# bucket_name = "your-legacy-r2-bucket-name"
 
 [vars]
 FIREBASE_PROJECT_ID = "gen-lang-client-0343268738"
