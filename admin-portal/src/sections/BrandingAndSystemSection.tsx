@@ -62,6 +62,7 @@ import {
   clearCachedR2QuotaStatus,
   fetchR2QuotaStatus,
   peekCachedR2QuotaStatus,
+  verifyB2ConnectionLive,
 } from '../services/r2UploadClient';
 import {
   extractBrandingPlatformUpdates,
@@ -894,25 +895,14 @@ export function PlatformSettingsSection({
   function buildCandidateFullConfig(): Partial<PlatformConfig> {
     const rawWorkerInput = cfg.r2WorkerBaseUrl || '';
     const urlCheck = validateR2WorkerBaseUrlInput(rawWorkerInput);
-    const nextR2 = Math.max(1, Math.round(Number(cfg.r2StorageLimitGb ?? 10)));
-    const nextB2 = Math.max(0, Math.round(Number(cfg.b2StorageLimitGb ?? 10)));
-    // On connection failure or missing check: NEVER activate B2, and preserve the previously saved provider instead of silently switching it.
-    const persistedB2Enabled = store.platformConfig.b2Enabled === true;
-    const persistedPrimaryProvider: 'r2' | 'b2' =
-      store.platformConfig.primaryStorageProvider === 'b2' ? 'b2' : 'r2';
-    const safeB2Enabled = b2LiveVerified
-      ? Boolean(liveQuota?.b2?.enabled === true || cfg.b2Enabled === true)
-      : persistedB2Enabled;
-    const safePrimaryProvider: 'r2' | 'b2' = b2LiveVerified
-      ? safeB2Enabled
-        ? 'b2'
-        : 'r2'
-      : persistedPrimaryProvider;
+    const nextB2 = Math.max(1, Math.round(Number(cfg.b2StorageLimitGb ?? 10)));
+    // Strictly never activate B2 unless a live Worker verification via ListObjectsV2 succeeded.
+    const safeB2Enabled = b2LiveVerified ? Boolean(liveQuota?.b2?.enabled === true) : false;
     const limits = resolveR2StorageLimits({
       ...cfg,
-      r2StorageLimitGb: nextR2,
       b2StorageLimitGb: nextB2,
       b2Enabled: safeB2Enabled,
+      primaryStorageProvider: 'b2',
     });
     return {
       ...DEFAULT_PLATFORM_CONFIG,
@@ -922,11 +912,10 @@ export function PlatformSettingsSection({
       maxVideoSizeMb: limits.maxVideoSizeMb,
       maxPdfSizeMb: limits.maxPdfSizeMb,
       maxImageSizeMb: limits.maxImageSizeMb,
-      r2StorageLimitGb: limits.r2StorageLimitGb,
       b2StorageLimitGb: limits.b2StorageLimitGb,
       b2Enabled: safeB2Enabled,
-      primaryStorageProvider: safePrimaryProvider,
-      totalStorageLimitGb: limits.totalStorageLimitGb,
+      primaryStorageProvider: 'b2',
+      totalStorageLimitGb: limits.b2StorageLimitGb,
     };
   }
 
@@ -995,8 +984,8 @@ export function PlatformSettingsSection({
       clearCachedR2QuotaStatus();
       onToast(
         safeB2Enabled
-          ? `تم حفظ الإعدادات: Backblaze B2 (${limits.b2StorageLimitGb} GB)${liveQuota?.r2Bound ? ` + Cloudflare R2 (${limits.r2StorageLimitGb} GB)` : ''}`
-          : `تم حفظ الإعدادات: Cloudflare R2 (${limits.r2StorageLimitGb} GB) هو مزود التخزين الأساسي المفعل حالياً`
+          ? `تم حفظ الإعدادات: Backblaze B2 مفعّل ومتحقق فعلياً (${limits.b2StorageLimitGb} GB).`
+          : `تم حفظ إعدادات Backblaze B2 (${limits.b2StorageLimitGb} GB) — بانتظار التحقق الفعلي من الاتصال.`
       );
     } catch (err) {
       if (err instanceof PlatformConfigSaveError && err.preflight) {
@@ -1016,47 +1005,45 @@ export function PlatformSettingsSection({
     setR2HealthError(false);
     try {
       clearCachedR2QuotaStatus();
+      const verifyRes = await verifyB2ConnectionLive(cfg);
+      if (!verifyRes) {
+        setLiveQuota(null);
+        setR2HealthError(true);
+        setR2HealthMsg('بانتظار إدخال رابط خادم Backblaze B2 Worker يبدأ بـ https:// لإجراء التحقق الفعلي.');
+        return;
+      }
+
+      if (!verifyRes.ok || !verifyRes.b2Verified) {
+        setLiveQuota(null);
+        setR2HealthError(true);
+        const codePart = verifyRes.errorCode ? ` [${verifyRes.errorCode}]` : '';
+        const statusPart = verifyRes.httpStatus ? ` (HTTP ${verifyRes.httpStatus})` : '';
+        const timePart = verifyRes.checkedAt ? ` • وقت الفحص: ${verifyRes.checkedAt}` : '';
+        const detail = verifyRes.error || 'تعذر التحقق الفعلي من حاوية Backblaze B2 عبر ListObjectsV2.';
+        setR2HealthMsg(`فشل التحقق من اتصال Backblaze B2${codePart}${statusPart}: ${detail}${timePart}`);
+        return;
+      }
+
       const q = await fetchR2QuotaStatus(cfg);
       setLiveQuota(q);
-      if (!q) {
+      if (!q || !q.b2?.verified || !q.b2?.enabled) {
         setR2HealthError(true);
-        setR2HealthMsg('بانتظار إدخال رابط Storage Worker يبدأ بـ https:// لإجراء التحقق الفعلي.');
-      } else if (!q.verified) {
-        setR2HealthError(true);
-        const detail = q.b2?.error ? ` (${q.b2.error})` : '';
-        setR2HealthMsg(
-          `تحذير: تم الوصول إلى Storage Worker لكن لم يتم التحقق من Backblaze B2 أو Cloudflare R2 بعد${detail}.`
-        );
-      } else {
-        const b2Ready = Boolean(q.b2?.enabled && q.b2?.verified);
-        const b2VerifiedOnly = Boolean(q.b2?.workerConfigured && q.b2?.verified && !q.b2?.enabled);
-        const b2Used = formatBytesReadable(q.b2?.usedBytes ?? 0);
-        const b2Limit = formatBytesReadable(q.b2?.allocatedLimitBytes ?? 0);
-        const r2Used = formatBytesReadable(q.r2?.usedBytes ?? q.usedBytes);
-        const r2Limit = formatBytesReadable(q.r2?.allocatedLimitBytes ?? q.totalLimitBytes);
-        const r2Files = q.r2?.fileCount ?? q.fileCount;
-        const r2RoleLabel = b2Ready ? 'ثانوي' : 'الأساسي المفعل';
-        const r2Summary =
-          q.r2Bound && q.r2?.verified
-            ? `Cloudflare R2 (${r2RoleLabel}): متصل ومتحقق (${r2Used} / ${r2Limit} • ${r2Files} ملف)`
-            : b2Ready
-              ? 'Cloudflare R2: غير مربوط في Worker (اختياري — التخزين يعمل عبر Backblaze B2)'
-              : 'Cloudflare R2: غير مربوط في Worker';
-
-        const b2ReadyText = b2Ready
-          ? `Backblaze B2 (الأساسي • مفعّل ومتحقق): (${b2Used} / ${b2Limit} • ${q.b2?.fileCount ?? 0} ملف)`
-          : b2VerifiedOnly
-            ? `Backblaze B2: متصل ومختبَر (${b2Used} / ${b2Limit})`
-            : q.b2?.error
-              ? `Backblaze B2: فشل التحقق (${q.b2.error})`
-              : 'Backblaze B2: معطّل حالياً';
-
-        setR2HealthMsg(`${b2ReadyText} | ${r2Summary}`);
+        const detail = q?.b2?.error ? ` (${q.b2.error})` : '';
+        setR2HealthMsg(`نجح فحص /b2/verify لكن تعذر قراءة الحصة الفعلية من /quota${detail}.`);
+        return;
       }
+
+      const b2Used = formatBytesReadable(q.b2.usedBytes ?? 0);
+      const b2Limit = formatBytesReadable(q.b2.allocatedLimitBytes ?? 0);
+      const b2Files = q.b2.fileCount ?? 0;
+      const timePart = verifyRes.checkedAt ? ` • وقت الفحص: ${verifyRes.checkedAt}` : '';
+      setR2HealthMsg(
+        `تم التحقق بنجاح من اتصال Backblaze B2 (ListObjectsV2): المستهلك ${b2Used} من ${b2Limit} • عدد الملفات: ${b2Files}${timePart}`
+      );
     } catch (err) {
       setLiveQuota(null);
       setR2HealthError(true);
-      setR2HealthMsg(err instanceof Error ? err.message : 'تعذر التحقق الفعلي من خادم التخزين Worker');
+      setR2HealthMsg(err instanceof Error ? err.message : 'تعذر التحقق الفعلي من خادم Backblaze B2 Worker');
     } finally {
       setTestingR2(false);
     }
@@ -1139,15 +1126,15 @@ export function PlatformSettingsSection({
           />
         </label>
 
-        {/* Multi-Provider Storage (20 GB target: 10 GB R2 + 10 GB B2 disabled until linked) */}
+        {/* Single-Provider Storage: Backblaze B2 Only */}
         <div className="mt-4 space-y-3 rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="font-bold text-[#142A43]">
-                تخزين الوسائط السحابي (السعة المستهدفة 20 GB: 10 GB لـ Cloudflare R2 + 10 GB لـ Backblaze B2)
+                تخزين الوسائط السحابي — Backblaze B2 (المزود الوحيد المعتمد)
               </h4>
               <p className="text-xs text-slate-500">
-                لا تُحتسب أي مساحة أو حصة مجانية على أنها مفعّلة إلا بعد التحقق الفعلي من حساب الخدمة وربطه. تُحفظ مفاتيح B2 السرية في Cloudflare Worker Secrets فقط ولا تُخزّن في Firestore.
+                لا يُعرض Backblaze B2 كمتصل أو مفعّل إلا بعد نجاح فحص ListObjectsV2 الفعلي عبر Worker. تُحفظ مفاتيح B2 السرية في Cloudflare Worker Secrets فقط ولا تُخزّن في Firestore.
               </p>
             </div>
             <button
@@ -1156,18 +1143,18 @@ export function PlatformSettingsSection({
               disabled={testingR2}
               className="rounded-xl border border-sky-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-50 disabled:opacity-50"
             >
-              {testingR2 ? 'جاري التحقق الفعلي...' : 'التحقق الفعلي من Worker و R2 / B2'}
+              {testingR2 ? 'جاري التحقق الفعلي...' : 'التحقق من اتصال B2'}
             </button>
           </div>
 
           {!isSuperAdmin && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
-              تعديل إعدادات التخزين (Backblaze B2 / Cloudflare R2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.
+              تعديل إعدادات التخزين (Backblaze B2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">رابط Storage Worker (Backblaze B2 / R2 — HTTPS) *</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600">رابط خادم التخزين Backblaze B2 Worker (HTTPS) *</label>
             <input
               type="url"
               dir="ltr"
@@ -1177,7 +1164,7 @@ export function PlatformSettingsSection({
                 setCfg({ ...cfg, r2WorkerBaseUrl: e.target.value });
                 setLiveQuota(null);
               }}
-              placeholder="https://midad-r2-worker.your-subdomain.workers.dev"
+              placeholder="https://abk-educational-app.your-subdomain.workers.dev"
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -1223,41 +1210,20 @@ export function PlatformSettingsSection({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">حصة Backblaze B2 الإضافية (GB)</label>
-              <input
-                type="number"
-                min={0}
-                max={500}
-                dir="ltr"
-                disabled={!isSuperAdmin}
-                value={cfg.b2StorageLimitGb ?? 10}
-                onChange={(e) => {
-                  const nextB2 = Math.max(0, Number(e.target.value) || 0);
-                  const currentR2 = cfg.r2StorageLimitGb ?? 10;
-                  setCfg({
-                    ...cfg,
-                    b2StorageLimitGb: nextB2,
-                    totalStorageLimitGb: effectiveB2Enabled ? currentR2 + nextB2 : currentR2,
-                  });
-                }}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm disabled:bg-slate-100 disabled:text-slate-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">حصة Cloudflare R2 الأساسية (GB)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">حصة Backblaze B2 (GB)</label>
               <input
                 type="number"
                 min={1}
                 max={500}
                 dir="ltr"
                 disabled={!isSuperAdmin}
-                value={cfg.r2StorageLimitGb ?? 10}
+                value={cfg.b2StorageLimitGb ?? 10}
                 onChange={(e) => {
-                  const nextR2 = Math.max(1, Number(e.target.value) || 10);
+                  const nextB2 = Math.max(1, Number(e.target.value) || 10);
                   setCfg({
                     ...cfg,
-                    r2StorageLimitGb: nextR2,
-                    totalStorageLimitGb: effectiveB2Enabled ? nextR2 + (cfg.b2StorageLimitGb ?? 10) : nextR2,
+                    b2StorageLimitGb: nextB2,
+                    totalStorageLimitGb: nextB2,
                   });
                 }}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm disabled:bg-slate-100 disabled:text-slate-500"
@@ -1265,82 +1231,70 @@ export function PlatformSettingsSection({
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">
-                الهدف الإجمالي (الفعّال حالياً: {formatBytesReadable(providerSummary.verifiedActiveTotalBytes)})
+                السعة المفعّلة والمتحقَّق منها فعلياً
               </label>
               <input
-                type="number"
+                type="text"
                 readOnly
                 dir="ltr"
-                value={(cfg.r2StorageLimitGb ?? 10) + (cfg.b2StorageLimitGb ?? 10)}
+                value={formatBytesReadable(providerSummary.verifiedActiveTotalBytes)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-left text-sm font-bold text-slate-700"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                المستهلك / المتبقي المتاح فعلياً
+              </label>
+              <input
+                type="text"
+                readOnly
+                dir="ltr"
+                value={`${formatBytesReadable(providerSummary.totalUsedBytes)} / ${formatBytesReadable(providerSummary.remainingActiveBytes)}`}
                 className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-left text-sm font-bold text-slate-700"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div
-              className={`rounded-xl border px-3 py-2.5 text-xs ${
-                providerSummary.b2.enabled
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold">
-                  Backblaze B2 {effectiveB2Enabled ? 'الأساسي' : 'الإضافي'} ({cfg.b2StorageLimitGb ?? 10} GB)
-                </span>
-                <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold">
-                  {providerSummary.b2.enabled
-                    ? 'متصل ومتحقق فعلياً (ListObjectsV2)'
-                    : b2LiveVerified
-                      ? 'متصل ومختبَر — جاهز للتفعيل'
-                      : liveQuota?.b2?.error
-                        ? `فشل الاتصال الفعلي${liveQuota.b2.errorCode ? ` (${liveQuota.b2.errorCode})` : ''}`
-                        : liveQuota?.b2?.credentialsConfigured
-                          ? 'إعدادات Worker موجودة — بانتظار التحقق'
-                          : 'غير مهيأ / بانتظار الفحص'}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] opacity-90">{providerSummary.b2.statusMessage}</p>
-              {!b2LiveVerified && cfg.b2Enabled === true && (
-                <p className="mt-1 rounded-lg bg-white/70 px-2 py-1 text-[11px] font-bold text-amber-900">
-                  تنبيه: قيمة Firestore المخزّنة تشير إلى تفعيل B2، لكن الحالة الحقيقية تُعتمد فقط من فحص Worker الفعلي عبر ListObjectsV2.
-                </p>
-              )}
-              {b2LiveVerified && (
-                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 font-bold">
-                  <input
-                    type="checkbox"
-                    disabled={!isSuperAdmin}
-                    checked={liveQuota?.b2?.enabled === true}
-                    onChange={(e) => setCfg({ ...cfg, b2Enabled: e.target.checked })}
-                  />
-                  تفعيل Backblaze B2 كمزوّد التخزين الأساسي ({cfg.b2StorageLimitGb ?? 10} GB)
-                </label>
-              )}
+          <div
+            className={`rounded-xl border px-3.5 py-3 text-xs ${
+              providerSummary.b2.enabled
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold">
+                Backblaze B2 — المزود الوحيد ({cfg.b2StorageLimitGb ?? 10} GB)
+              </span>
+              <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold">
+                {providerSummary.b2.enabled
+                  ? 'متصل ومتحقق فعلياً (ListObjectsV2)'
+                  : liveQuota?.b2?.error
+                    ? `فشل الاتصال الفعلي${liveQuota.b2.errorCode ? ` (${liveQuota.b2.errorCode})` : ''}`
+                    : liveQuota?.b2?.credentialsConfigured
+                      ? 'إعدادات Worker موجودة — بانتظار التحقق الفعلي'
+                      : 'غير متصل / بانتظار الفحص'}
+              </span>
             </div>
-
-            <div
-              className={`rounded-xl border px-3 py-2.5 text-xs ${
-                providerSummary.r2.verified
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 bg-slate-50 text-slate-700'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold">
-                  Cloudflare R2 {effectiveB2Enabled ? '(ثانوي / اختياري)' : 'الأساسي'} ({cfg.r2StorageLimitGb ?? 10} GB)
-                </span>
-                <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold">
-                  {providerSummary.r2.verified
-                    ? 'متصل ومتحقق فعلياً'
-                    : effectiveB2Enabled
-                      ? 'غير مربوط (اختياري)'
-                      : 'بانتظار ربط MEDIA_BUCKET في Worker'}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] opacity-90">{providerSummary.r2.statusMessage}</p>
-            </div>
+            <p className="mt-1 text-[11px] opacity-90">{providerSummary.b2.statusMessage}</p>
+            {providerSummary.b2.enabled && (
+              <p className="mt-1 text-[11px] font-semibold">
+                الملفات المسجلة في الحاوية: {providerSummary.b2.fileCount} • المستهلك:{' '}
+                {formatBytesReadable(providerSummary.b2.usedBytes)} • المتبقي:{' '}
+                {formatBytesReadable(providerSummary.b2.remainingActiveBytes)}
+              </p>
+            )}
+            {liveQuota?.b2?.errorCode && (
+              <p className="mt-1 rounded-lg bg-white/70 px-2 py-1 text-[11px] font-mono text-rose-800">
+                errorCode: {liveQuota.b2.errorCode}
+                {liveQuota.b2.checkedAt ? ` • checkedAt: ${liveQuota.b2.checkedAt}` : ''}
+              </p>
+            )}
+            {!b2LiveVerified && cfg.b2Enabled === true && (
+              <p className="mt-1 rounded-lg bg-white/70 px-2 py-1 text-[11px] font-bold text-amber-900">
+                تنبيه: قيمة Firestore المخزّنة تشير إلى تفعيل B2، لكن الحالة الحقيقية تُعتمد فقط من فحص Worker الفعلي عبر ListObjectsV2.
+              </p>
+            )}
           </div>
 
           {r2HealthMsg && (
@@ -1389,7 +1343,7 @@ export function PlatformSettingsSection({
                       ? saveDiagnostics.appCheck.tokenReady
                         ? 'مفعّل وأصدر رمز تحقق صالحاً'
                         : `تعذر إصدار رمز التحقق (${saveDiagnostics.appCheck.tokenError || saveDiagnostics.appCheck.initError || 'غير جاهز'})`
-                      : 'غير مضبوط في حزمة البناء (VITE_RECAPTCHA_SITE_KEY فارغ)'}
+                      : 'غير مضبوط في حزمة البناء (VITE_RECAPTCHA_SITE_KEY فارغ) — إذا كان Enforcement مفعلاً على Firestore فقد يسبب permission-denied'}
                   </p>
                 )}
                 {saveDiagnostics.findings.length > 0 && (

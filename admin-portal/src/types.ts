@@ -9,7 +9,7 @@ export type PublishStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type CatalogNodeType = 'STAGE' | 'GRADE' | 'BRANCH' | 'COURSE' | 'CUSTOM';
 export type VideoSourceType = 'YOUTUBE' | 'MP4' | 'EXTERNAL';
 export type MediaKind = 'VIDEO' | 'PDF' | 'IMAGE' | 'ATTACHMENT';
-export type StorageProviderId = 'r2' | 'b2';
+export type StorageProviderId = 'b2';
 export type MediaAccessLevel = 'private' | 'public';
 export type MaterialType =
   | 'TEXTBOOK'
@@ -271,11 +271,11 @@ export interface PlatformConfig {
   showAnnouncements?: boolean;
   showContinueWatching?: boolean;
   maintenanceMode?: boolean;
+  /** @legacy Kept for Firestore/Android compatibility (stores Backblaze B2 Worker HTTPS base URL). */
   r2WorkerBaseUrl?: string;
   maxVideoSizeMb?: number;
   maxPdfSizeMb?: number;
   maxImageSizeMb?: number;
-  r2StorageLimitGb?: number;
   b2StorageLimitGb?: number;
   b2Enabled?: boolean;
   primaryStorageProvider?: StorageProviderId;
@@ -351,24 +351,9 @@ export interface R2StorageLimits {
   maxVideoSizeMb: number;
   maxPdfSizeMb: number;
   maxImageSizeMb: number;
-  r2StorageLimitGb: number;
   b2StorageLimitGb: number;
   b2Enabled: boolean;
   totalStorageLimitGb: number;
-}
-
-export interface R2ProviderQuotaDetail {
-  provider: 'cloudflare-r2';
-  bound: boolean;
-  verified: boolean;
-  usedBytes: number;
-  allocatedLimitBytes: number;
-  activeLimitBytes: number;
-  remainingBytes: number;
-  fileCount: number;
-  usedPercent: number;
-  nearLimit: boolean;
-  error?: string | null;
 }
 
 export interface B2QuotaStatus {
@@ -393,25 +378,22 @@ export interface B2QuotaStatus {
 }
 
 export interface R2QuotaStatus {
-  provider?: 'cloudflare-r2' | 'backblaze-b2';
+  provider?: 'backblaze-b2';
   primaryProvider?: StorageProviderId;
   verified?: boolean;
-  r2Bound?: boolean;
   b2Bound?: boolean;
   usedBytes: number;
   totalLimitBytes: number;
-  targetTotalBytes?: number;
   remainingBytes: number;
   fileCount: number;
   usedPercent: number;
   nearLimit: boolean;
   limits: R2StorageLimits;
-  r2?: R2ProviderQuotaDetail;
   b2?: B2QuotaStatus;
 }
 
 export interface ProviderStorageSummary {
-  provider: 'cloudflare-r2' | 'backblaze-b2';
+  provider: 'backblaze-b2';
   label: string;
   enabled: boolean;
   verified: boolean;
@@ -433,14 +415,10 @@ export interface ProviderStorageSummary {
 }
 
 export interface MultiProviderStorageSummary {
-  r2: ProviderStorageSummary;
   b2: ProviderStorageSummary;
-  targetTotalBytes: number;
   verifiedActiveTotalBytes: number;
   totalUsedBytes: number;
   remainingActiveBytes: number;
-  remainingTargetBytes: number;
-  usedPercentOfTarget: number;
   usedPercentOfActive: number;
 }
 

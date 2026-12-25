@@ -184,7 +184,7 @@ export function mapStorageErrorToArabic(err: unknown): AbkUploadError {
   if (rawCode === 'storage/bucket-not-found' || rawCode === 'storage/project-not-found' || lowerMsg.includes('404')) {
     return new AbkUploadError(
       'BUCKET_NOT_PROVISIONED',
-      'خدمة Firebase Storage غير مفعّلة أو الـ Bucket غير موجود في هذا المشروع (404). في خطة Spark المجانية بدون تفعيل الفوترة، استخدم حقل الرابط المباشر المجاني (Google Drive / Cloudflare R2 / GitHub / YouTube).',
+      'خدمة Firebase Storage غير مفعّلة أو الـ Bucket غير موجود في هذا المشروع (404). في خطة Spark المجانية بدون تفعيل الفوترة، استخدم حقل الرابط المباشر المجاني (Google Drive / Backblaze B2 / GitHub / YouTube).',
       false
     );
   }
@@ -198,7 +198,7 @@ export function mapStorageErrorToArabic(err: unknown): AbkUploadError {
   if (rawCode === 'storage/quota-exceeded') {
     return new AbkUploadError(
       'QUOTA_EXCEEDED',
-      'تم استنفاد المساحة المتاحة في Firebase Storage. يمكنك استخدام روابط Google Drive أو Cloudflare R2 المجانية.',
+      'تم استنفاد المساحة المتاحة في Firebase Storage. يمكنك استخدام روابط Google Drive أو Backblaze B2 المجانية.',
       false
     );
   }
@@ -325,7 +325,7 @@ export function startAbkAssetUpload(
     if (!preflight.available) {
       throw new AbkUploadError(
         'BUCKET_NOT_PROVISIONED',
-        'خدمة Firebase Storage غير مفعّلة في هذا المشروع (الـ Bucket غير موجود — 404). خطة Spark المجانية الحالية لا تتيح إنشاء Firebase Storage بدون ترقية الفوترة؛ يمكنك استخدام حقل الرابط المباشر المجاني (Google Drive / Cloudflare R2 / GitHub / YouTube).',
+        'خدمة Firebase Storage غير مفعّلة في هذا المشروع (الـ Bucket غير موجود — 404). خطة Spark المجانية الحالية لا تتيح إنشاء Firebase Storage بدون ترقية الفوترة؛ يمكنك استخدام حقل الرابط المباشر المجاني (Google Drive / Backblaze B2 / GitHub / YouTube).',
         false
       );
     }

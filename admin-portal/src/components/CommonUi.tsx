@@ -18,7 +18,6 @@ import {
   peekCachedR2QuotaStatus,
   peekCachedWorkerHealthStatus,
   resolveActiveR2WorkerUrlStatus,
-  resolvePreferredStorageProvider,
   startR2ResumableUpload,
   type ActiveR2UploadController,
 } from '../services/r2UploadClient';
@@ -113,7 +112,7 @@ export function AssetUrlOrUploadInput({
   platformConfig,
   quotaStatus,
   accessLevel,
-  defaultProvider = 'r2',
+  defaultProvider = 'b2',
   onUploadedMeta,
   onToast,
 }: {
@@ -132,9 +131,7 @@ export function AssetUrlOrUploadInput({
   onUploadedMeta?: (meta: R2UploadResult) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }) {
-  const initialDefaultProvider: StorageProviderId = defaultProvider;
   const [phase, setPhase] = useState<UploadPhase>('idle');
-  const [selectedProvider, setSelectedProvider] = useState<StorageProviderId>(initialDefaultProvider);
   const [liveHealth, setLiveHealth] = useState<WorkerHealthCheckResult | null>(() =>
     peekCachedWorkerHealthStatus(platformConfig)
   );
@@ -152,19 +149,13 @@ export function AssetUrlOrUploadInput({
 
   const activeUploadRef = useRef<ActiveR2UploadController | null>(null);
   const lastFileRef = useRef<File | null>(null);
-  const userPickedProviderRef = useRef(false);
 
   const isBusy = phase === 'checking' || phase === 'uploading' || phase === 'completing';
   const limits = resolveR2StorageLimits(platformConfig);
   const workerUrlStatus = resolveActiveR2WorkerUrlStatus(platformConfig);
   const workerConfigured = workerUrlStatus.valid;
   const effectiveQuota = quotaStatus ?? peekCachedR2QuotaStatus(platformConfig);
-
-  useEffect(() => {
-    if (userPickedProviderRef.current) return;
-    const preferred = resolvePreferredStorageProvider(effectiveQuota, liveHealth, initialDefaultProvider);
-    setSelectedProvider(preferred);
-  }, [effectiveQuota, liveHealth, initialDefaultProvider]);
+  const effectiveProvider: StorageProviderId = defaultProvider === 'b2' ? 'b2' : 'b2';
 
   useEffect(() => {
     let cancelled = false;
@@ -197,24 +188,7 @@ export function AssetUrlOrUploadInput({
     : liveHealth
       ? Boolean(liveHealth.b2Verified === true && liveHealth.b2Enabled)
       : false;
-  const r2Ready = effectiveQuota
-    ? Boolean(effectiveQuota.r2Bound === true && effectiveQuota.r2?.verified !== false)
-    : liveHealth
-      ? Boolean(liveHealth.r2Bound)
-      : false;
-  const effectiveProvider: StorageProviderId =
-    selectedProvider === 'b2'
-      ? b2Ready || !r2Ready
-        ? 'b2'
-        : 'r2'
-      : r2Ready || !b2Ready
-        ? 'r2'
-        : 'b2';
-  const b2IsPrimary =
-    Boolean(effectiveQuota?.b2?.enabled === true && effectiveQuota?.b2?.verified === true) ||
-    Boolean(liveHealth?.b2Verified === true && liveHealth?.primaryProvider === 'b2') ||
-    (b2Ready && !r2Ready);
-  const providerDisplayName = effectiveProvider === 'b2' ? 'Backblaze B2' : 'Cloudflare R2';
+  const providerDisplayName = 'Backblaze B2';
   const resolvedAccessLevel: MediaAccessLevel =
     accessLevel ?? (folderPath.trim().toLowerCase() === 'branding' ? 'public' : 'private');
   const maxMbHint = imageOnly
@@ -249,13 +223,12 @@ export function AssetUrlOrUploadInput({
       videoOnly,
       onProgress: (info) => {
         setProgress(info);
-        const providerLabel = effectiveProvider === 'b2' ? 'Backblaze B2' : 'Cloudflare R2';
         if (info.phase === 'uploading') {
           setPhase('uploading');
           setStatusMessage(
             info.totalParts > 1
-              ? `جاري رفع ${file.name} (${providerLabel}) — جزء ${info.currentPart} من ${info.totalParts}`
-              : `جاري رفع ${file.name} إلى ${providerLabel}...`
+              ? `جاري رفع ${file.name} (Backblaze B2) — جزء ${info.currentPart} من ${info.totalParts}`
+              : `جاري رفع ${file.name} إلى Backblaze B2...`
           );
         } else if (info.phase === 'completing') {
           setPhase('completing');
@@ -278,8 +251,7 @@ export function AssetUrlOrUploadInput({
         percent: 100,
         phase: 'completing',
       }));
-      const targetName = uploaded.storageProvider === 'b2' ? 'Backblaze B2' : 'Cloudflare R2';
-      setStatusMessage(`تم الرفع إلى ${targetName} بنجاح (${uploaded.sizeLabel}).`);
+      setStatusMessage(`تم الرفع إلى Backblaze B2 بنجاح (${uploaded.sizeLabel}).`);
       setCanRetry(false);
       onChange(uploaded.url, uploaded.sizeLabel);
       onUploadedMeta?.(uploaded);
@@ -350,38 +322,24 @@ export function AssetUrlOrUploadInput({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="block text-xs font-semibold text-slate-600">{label}</label>
         <div className="flex flex-wrap items-center gap-2">
-          {workerConfigured && (
-            <select
-              value={effectiveProvider}
-              onChange={(e) => {
-                userPickedProviderRef.current = true;
-                setSelectedProvider(e.target.value as StorageProviderId);
-              }}
-              disabled={isBusy}
-              className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700"
-              aria-label="مزود التخزين"
-            >
-              <option value="b2" disabled={!b2Ready}>
-                {b2Ready
-                  ? `Backblaze B2 (${b2IsPrimary ? 'الأساسي' : 'إضافي'} • ${limits.b2StorageLimitGb} GB)`
-                  : 'Backblaze B2 (معطّل / غير مربوط)'}
-              </option>
-              <option value="r2" disabled={!r2Ready}>
-                {r2Ready
-                  ? `Cloudflare R2 (${b2IsPrimary ? 'ثانوي' : 'الأساسي'} • ${limits.r2StorageLimitGb} GB)`
-                  : 'Cloudflare R2 (غير مربوط)'}
-              </option>
-            </select>
-          )}
+          <span
+            className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+              b2Ready
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            Backblaze B2 ({limits.b2StorageLimitGb} GB)
+          </span>
           <span className="text-[11px] font-medium text-slate-500">
             الحد الأقصى: {maxMbHint} MB •{' '}
             {workerUrlStatus.reason === 'EMPTY'
-              ? 'بانتظار رابط Storage Worker'
+              ? 'بانتظار رابط خادم B2 Worker'
               : !workerConfigured
                 ? 'رابط Worker غير صالح (يجب HTTPS)'
-                : effectiveQuota?.verified || liveHealth?.ok
-                  ? `${effectiveProvider === 'b2' ? 'B2' : 'R2'} جاهز ومُتحقَّق منه`
-                  : 'Worker مضبوط — سيُفحص الاتصال تلقائياً عند الرفع'}
+                : b2Ready
+                  ? 'Backblaze B2 متصل ومُتحقّق فعلياً'
+                  : 'Backblaze B2 — بانتظار التحقق الفعلي'}
           </span>
         </div>
       </div>
@@ -408,16 +366,16 @@ export function AssetUrlOrUploadInput({
           {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           <span>
             {phase === 'checking'
-              ? `فحص ${effectiveProvider === 'b2' ? 'B2' : 'R2'}…`
+              ? 'فحص B2…'
               : phase === 'uploading'
                 ? `جارٍ الرفع (${progress.percent}%)`
                 : phase === 'completing'
                   ? 'تثبيت الملف…'
                   : imageOnly
-                    ? `رفع صورة إلى ${effectiveProvider === 'b2' ? 'B2' : 'R2'}`
+                    ? 'رفع صورة إلى B2'
                     : videoOnly
-                      ? `رفع فيديو إلى ${effectiveProvider === 'b2' ? 'B2' : 'R2'}`
-                      : `رفع ملف إلى ${effectiveProvider === 'b2' ? 'B2' : 'R2'}`}
+                      ? 'رفع فيديو إلى B2'
+                      : 'رفع ملف إلى B2'}
           </span>
           <input
             type="file"
@@ -508,7 +466,7 @@ export function AssetUrlOrUploadInput({
       <p className="text-[11px] text-slate-400">
         {workerConfigured
           ? `يدعم الرفع المجزأ القابل للاستئناف مباشرة إلى ${providerDisplayName} (فيديو حتى ${limits.maxVideoSizeMb} MB، PDF حتى ${limits.maxPdfSizeMb} MB، صور حتى ${limits.maxImageSizeMb} MB) أو لصق رابط HTTPS مباشر.`
-          : 'يمكنك لصق رابط HTTPS مباشر الآن، أو إضافة رابط Storage Worker في «إعدادات المنصة» لتفعيل الرفع المباشر إلى Backblaze B2 للملفات والفيديو.'}
+          : 'يمكنك لصق رابط HTTPS مباشر الآن، أو إضافة رابط خادم B2 Worker في «إعدادات المنصة» لتفعيل الرفع المباشر إلى Backblaze B2 للملفات والفيديو.'}
       </p>
 
       {imageOnly && value && (

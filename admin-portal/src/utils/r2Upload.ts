@@ -13,7 +13,6 @@ export const DEFAULT_R2_LIMITS: R2StorageLimits = {
   maxVideoSizeMb: 200,
   maxPdfSizeMb: 100,
   maxImageSizeMb: 20,
-  r2StorageLimitGb: 10,
   b2StorageLimitGb: 10,
   b2Enabled: false,
   totalStorageLimitGb: 10,
@@ -146,17 +145,14 @@ export function resolveR2StorageLimits(config?: Partial<PlatformConfig> | null):
     if (!Number.isFinite(n)) return fallback;
     return Math.min(max, Math.max(min, Math.round(n)));
   };
-  const r2StorageLimitGb = clamp(config?.r2StorageLimitGb, DEFAULT_R2_LIMITS.r2StorageLimitGb, 1, 500);
-  const b2StorageLimitGb = clamp(config?.b2StorageLimitGb, DEFAULT_R2_LIMITS.b2StorageLimitGb, 0, 500);
+  const b2StorageLimitGb = clamp(config?.b2StorageLimitGb, DEFAULT_R2_LIMITS.b2StorageLimitGb, 1, 500);
   const b2Enabled = config?.b2Enabled === true;
-  // Active quota defaults strictly to R2 alone (10 GB) unless Backblaze B2 is also enabled.
-  const totalStorageLimitGb = b2Enabled ? r2StorageLimitGb + b2StorageLimitGb : r2StorageLimitGb;
+  const totalStorageLimitGb = b2StorageLimitGb;
 
   return {
     maxVideoSizeMb: clamp(config?.maxVideoSizeMb, DEFAULT_R2_LIMITS.maxVideoSizeMb, 1, 2048),
     maxPdfSizeMb: clamp(config?.maxPdfSizeMb, DEFAULT_R2_LIMITS.maxPdfSizeMb, 1, 1024),
     maxImageSizeMb: clamp(config?.maxImageSizeMb, DEFAULT_R2_LIMITS.maxImageSizeMb, 1, 256),
-    r2StorageLimitGb,
     b2StorageLimitGb,
     b2Enabled,
     totalStorageLimitGb,
@@ -171,23 +167,6 @@ export function buildMultiProviderStorageSummary(options: {
   b2Status?: B2QuotaStatus | null;
 }): MultiProviderStorageSummary {
   const { limits, r2Quota, b2Status } = options;
-
-  const r2AllocatedBytes = limits.r2StorageLimitGb * GIB;
-  const r2Verified = Boolean(
-    r2Quota &&
-      r2Quota.verified === true &&
-      r2Quota.r2Bound !== false &&
-      (r2Quota.r2 ? r2Quota.r2.verified === true : Number.isFinite(r2Quota.totalLimitBytes) && r2Quota.totalLimitBytes > 0)
-  );
-  const r2ActiveBytes = r2Verified
-    ? Math.max(0, Number(r2Quota?.r2?.activeLimitBytes ?? r2AllocatedBytes))
-    : 0;
-  const r2UsedBytes = r2Verified ? Math.max(0, Number(r2Quota?.r2?.usedBytes ?? r2Quota?.usedBytes ?? 0)) : 0;
-  const r2RemainingActive = r2Verified ? Math.max(0, r2ActiveBytes - r2UsedBytes) : 0;
-  const r2RemainingAllocated = Math.max(0, r2AllocatedBytes - r2UsedBytes);
-  const r2UsedPct =
-    r2AllocatedBytes > 0 ? Math.min(100, Number(((r2UsedBytes / r2AllocatedBytes) * 100).toFixed(1))) : 0;
-  const r2NearLimit = r2Verified && r2ActiveBytes > 0 && r2UsedBytes / r2ActiveBytes >= 0.85;
 
   const b2AllocatedBytes = limits.b2StorageLimitGb * GIB;
   const effectiveB2 = b2Status ?? r2Quota?.b2 ?? null;
@@ -204,13 +183,9 @@ export function buildMultiProviderStorageSummary(options: {
   const b2UsedPct =
     b2AllocatedBytes > 0 ? Math.min(100, Number(((b2UsedBytes / b2AllocatedBytes) * 100).toFixed(1))) : 0;
 
-  const targetTotalBytes = r2AllocatedBytes + b2AllocatedBytes;
-  const verifiedActiveTotalBytes = r2ActiveBytes + b2ActiveBytes;
-  const totalUsedBytes = r2UsedBytes + (b2Enabled ? b2UsedBytes : 0);
+  const verifiedActiveTotalBytes = b2ActiveBytes;
+  const totalUsedBytes = b2Enabled ? b2UsedBytes : 0;
   const remainingActiveBytes = Math.max(0, verifiedActiveTotalBytes - totalUsedBytes);
-  const remainingTargetBytes = Math.max(0, targetTotalBytes - totalUsedBytes);
-  const usedPercentOfTarget =
-    targetTotalBytes > 0 ? Math.min(100, Number(((totalUsedBytes / targetTotalBytes) * 100).toFixed(1))) : 0;
   const usedPercentOfActive =
     verifiedActiveTotalBytes > 0
       ? Math.min(100, Number(((totalUsedBytes / verifiedActiveTotalBytes) * 100).toFixed(1)))
@@ -219,7 +194,7 @@ export function buildMultiProviderStorageSummary(options: {
   let b2StatusState: 'verified' | 'unverified' | 'disabled_unlinked' = 'disabled_unlinked';
   let b2VerificationState: 'verified' | 'failed' | 'not_configured' | 'disabled' | 'not_checked' =
     effectiveB2?.verificationState ?? (b2Verified ? 'verified' : b2WorkerConfigured ? 'not_checked' : 'not_configured');
-  let b2StatusMessage = 'غير مفعّل — بانتظار تجهيز حساب Backblaze B2 وربطه فعلياً في Worker';
+  let b2StatusMessage = 'غير متصل — لم يُتحقق من الاتصال الفعلي بـ Backblaze B2 بعد';
   if (b2Enabled) {
     b2StatusState = 'verified';
     b2VerificationState = 'verified';
@@ -232,7 +207,7 @@ export function buildMultiProviderStorageSummary(options: {
   } else if (b2WorkerConfigured && b2Verified && !b2Enabled) {
     b2StatusState = 'disabled_unlinked';
     b2VerificationState = 'verified';
-    b2StatusMessage = 'حساب B2 متصل ومُختبَر — جاهز للتفعيل عند تفعيله من إعدادات النظام';
+    b2StatusMessage = 'حساب Backblaze B2 متصل ومُختبَر — جاهز للرفع عند تفعيله من إعدادات النظام';
   } else if (b2CredentialsConfigured && !b2Verified) {
     b2StatusState = 'unverified';
     b2VerificationState = 'not_checked';
@@ -241,32 +216,10 @@ export function buildMultiProviderStorageSummary(options: {
   } else if (limits.b2Enabled && !b2Verified) {
     b2StatusState = 'unverified';
     b2VerificationState = b2VerificationState === 'not_configured' ? 'not_configured' : 'not_checked';
-    b2StatusMessage = 'إعداد Firestore يطلب B2 لكن Worker غير مربوط أو لم ينجح الاختبار الفعلي بعد — المساحة غير محتسبة';
+    b2StatusMessage = 'Worker غير مربوط أو لم ينجح الاختبار الفعلي مع Backblaze B2 بعد — المساحة غير محتسبة';
   }
 
   return {
-    r2: {
-      provider: 'cloudflare-r2',
-      label: 'Cloudflare R2',
-      enabled: true,
-      verified: r2Verified,
-      allocatedBytes: r2AllocatedBytes,
-      activeBytes: r2ActiveBytes,
-      usedBytes: r2UsedBytes,
-      remainingActiveBytes: r2RemainingActive,
-      remainingAllocatedBytes: r2RemainingAllocated,
-      usedPercentOfAllocated: r2UsedPct,
-      fileCount: r2Verified ? Number(r2Quota?.r2?.fileCount ?? r2Quota?.fileCount ?? 0) : 0,
-      nearLimit: r2NearLimit,
-      status: r2Verified ? 'verified' : 'unverified',
-      statusMessage: r2Verified
-        ? 'متصل ومُتحقّق فعلياً من حساب Cloudflare R2'
-        : r2Quota?.r2?.error
-          ? `فشل التحقق من R2: ${r2Quota.r2.error}`
-          : b2Enabled && r2Quota?.r2Bound === false
-            ? 'غير مربوط في Worker حالياً (التخزين الأساسي يعمل عبر Backblaze B2 بنجاح)'
-            : 'غير مربوط في Worker — اختياري عند الاعتماد على Backblaze B2',
-    },
     b2: {
       provider: 'backblaze-b2',
       label: 'Backblaze B2',
@@ -288,12 +241,9 @@ export function buildMultiProviderStorageSummary(options: {
       status: b2StatusState,
       statusMessage: b2StatusMessage,
     },
-    targetTotalBytes,
     verifiedActiveTotalBytes,
     totalUsedBytes,
     remainingActiveBytes,
-    remainingTargetBytes,
-    usedPercentOfTarget,
     usedPercentOfActive,
   };
 }
@@ -349,7 +299,7 @@ export function validateR2WorkerBaseUrlInput(rawUrl?: string | null): WorkerUrlV
         normalizedUrl: '',
         reason: 'INSECURE_PROTOCOL',
         errorMessage:
-          'رابط Storage Worker غير صالح للأمان: يجب أن يبدأ بـ https:// (مثال: https://midad-r2-worker.your-subdomain.workers.dev).',
+          'رابط خادم التخزين (Backblaze B2 Worker) غير صالح للأمان: يجب أن يبدأ بـ https:// (مثال: https://abk-educational-app.your-subdomain.workers.dev).',
       };
     }
     const basePath = stripWorkerRouteSuffix(parsed.pathname);
@@ -365,7 +315,7 @@ export function validateR2WorkerBaseUrlInput(rawUrl?: string | null): WorkerUrlV
       normalizedUrl: '',
       reason: 'INVALID_FORMAT',
       errorMessage:
-        'صيغة رابط Storage Worker غير صالحة. تأكد من كتابة الرابط كاملاً مثل https://midad-r2-worker.your-subdomain.workers.dev دون مسافات.',
+        'صيغة رابط خادم التخزين (Backblaze B2 Worker) غير صالحة. تأكد من كتابة الرابط كاملاً مثل https://abk-educational-app.your-subdomain.workers.dev دون مسافات.',
     };
   }
 }
@@ -424,7 +374,7 @@ export function validateR2FileLimits(
   mediaKind: MediaKind,
   limits: R2StorageLimits,
   quotaStatus?: R2QuotaStatus | null,
-  storageProvider: StorageProviderId = 'r2'
+  _storageProvider: StorageProviderId = 'b2'
 ): void {
   if (!Number.isFinite(fileSize) || fileSize <= 0) {
     throw new R2UploadError('INVALID_TYPE', 'الملف المختار فارغ ولا يمكن رفعه.', false);
@@ -446,45 +396,22 @@ export function validateR2FileLimits(
   }
 
   if (quotaStatus) {
-    if (storageProvider === 'b2') {
-      const b2 = quotaStatus.b2;
-      if (!b2 || b2.verified !== true || b2.enabled !== true) {
-        throw new R2UploadError(
-          'WORKER_NOT_CONFIGURED',
-          'خدمة Backblaze B2 غير مفعّلة أو لم تُختبر فعلياً في Worker بعد.',
-          false
-        );
-      }
-      const b2Remaining =
-        b2.remainingBytes !== undefined
-          ? b2.remainingBytes
-          : Math.max(0, Number(b2.allocatedLimitBytes || 0) - Number(b2.usedBytes || 0));
-      if (fileSize > b2Remaining) {
-        throw new R2UploadError(
-          'QUOTA_EXCEEDED',
-          `المساحة المتبقية في Backblaze B2 (${formatBytesReadable(b2Remaining)}) لا تكفي لرفع هذا الملف (${formatBytesReadable(fileSize)}).`,
-          false
-        );
-      }
-      return;
-    }
-
-    const r2ExplicitlyFailed = quotaStatus.r2 ? !quotaStatus.r2.verified : quotaStatus.verified === false;
-    if (r2ExplicitlyFailed || quotaStatus.r2Bound === false) {
+    const b2 = quotaStatus.b2;
+    if (!b2 || b2.verified !== true || b2.enabled !== true) {
       throw new R2UploadError(
         'WORKER_NOT_CONFIGURED',
-        'حساب Cloudflare R2 غير مربوط أو غير متحقق منه. اختر Backblaze B2 أو اربط MEDIA_BUCKET أولاً.',
+        'خدمة Backblaze B2 غير مفعّلة أو لم تُختبر فعلياً عبر ListObjectsV2 في Worker بعد.',
         false
       );
     }
-    const r2Remaining =
-      quotaStatus.r2?.remainingBytes !== undefined
-        ? quotaStatus.r2.remainingBytes
-        : quotaStatus.remainingBytes;
-    if (fileSize > r2Remaining) {
+    const b2Remaining =
+      b2.remainingBytes !== undefined
+        ? b2.remainingBytes
+        : Math.max(0, Number(b2.allocatedLimitBytes || 0) - Number(b2.usedBytes || 0));
+    if (fileSize > b2Remaining) {
       throw new R2UploadError(
         'QUOTA_EXCEEDED',
-        `المساحة المتبقية في Cloudflare R2 (${formatBytesReadable(r2Remaining)}) لا تكفي لرفع هذا الملف (${formatBytesReadable(fileSize)}).`,
+        `المساحة المتبقية في Backblaze B2 (${formatBytesReadable(b2Remaining)}) لا تكفي لرفع هذا الملف (${formatBytesReadable(fileSize)}).`,
         false
       );
     }
@@ -494,7 +421,7 @@ export function validateR2FileLimits(
 export function buildFileFingerprint(
   file: { name: string; size: number; lastModified?: number },
   folder: string,
-  storageProvider: StorageProviderId = 'r2'
+  storageProvider: StorageProviderId = 'b2'
 ): string {
   return `midad_upload_${storageProvider}::${folder}::${file.name}::${file.size}::${file.lastModified ?? 0}`;
 }
@@ -547,7 +474,6 @@ export interface WorkerHealthCheckResult {
   primaryProvider?: StorageProviderId;
   verified?: boolean;
   connectionChecked?: boolean;
-  r2Bound: boolean;
   b2Bound: boolean;
   b2Enabled: boolean;
   b2WorkerConfigured: boolean;
@@ -678,6 +604,13 @@ export async function fetchJsonOrThrow(
     if (res.status === 507 || code === 'QUOTA_EXCEEDED') {
       throw new R2UploadError('QUOTA_EXCEEDED', rawMsg || 'المساحة التخزينية ممتلئة ولا تكفي لرفع الملف.', false);
     }
+    if (code === 'R2_REMOVED') {
+      throw new R2UploadError(
+        'WORKER_NOT_CONFIGURED',
+        rawMsg || 'تم إزالة Cloudflare R2. مزود التخزين الوحيد المعتمد هو Backblaze B2.',
+        false
+      );
+    }
     if (code === 'B2_NOT_CONFIGURED') {
       throw new R2UploadError(
         'WORKER_NOT_CONFIGURED',
@@ -685,10 +618,10 @@ export async function fetchJsonOrThrow(
         false
       );
     }
-    if (code === 'MEDIA_BUCKET_MISSING' || code === 'R2_UNAVAILABLE' || code === 'B2_UNAVAILABLE') {
+    if (code === 'B2_UNAVAILABLE') {
       throw new R2UploadError(
         'STORAGE_UNAVAILABLE',
-        rawMsg || 'خادم Worker يعمل لكن مساحة التخزين (R2 أو B2) غير مربوطة أو غير متاحة حالياً.',
+        rawMsg || 'خادم Worker يعمل لكن Backblaze B2 غير متاح حالياً.',
         res.status === 503
       );
     }
@@ -751,31 +684,15 @@ export async function verifyWorkerHealth({
     );
   }
 
-  const r2Bound = Boolean(data.r2Bound);
   const b2Enabled = Boolean(data.b2Enabled);
   const b2WorkerConfigured = Boolean(data.b2WorkerConfigured);
   const b2Bound = Boolean(data.b2Bound ?? b2WorkerConfigured);
-  const primaryProvider: StorageProviderId | undefined =
-    data.primaryProvider === 'b2' ? 'b2' : data.primaryProvider === 'r2' ? 'r2' : undefined;
+  const primaryProvider: StorageProviderId = 'b2';
 
-  if (storageProvider === 'r2' && !r2Bound) {
-    throw new R2UploadError(
-      'STORAGE_UNAVAILABLE',
-      'تم الوصول إلى Storage Worker بنجاح، لكن R2 Bucket (MEDIA_BUCKET) غير مربوط في إعدادات Worker على Cloudflare.',
-      false
-    );
-  }
-  if (storageProvider === 'b2' && !b2Enabled) {
+  if (!b2Enabled) {
     throw new R2UploadError(
       'WORKER_NOT_CONFIGURED',
-      'تم الوصول إلى Worker لكن مزود Backblaze B2 غير مفعّل بعد (تأكد من ضبط الأسرار B2_KEY_ID و B2_APPLICATION_KEY و B2_BUCKET_NAME و B2_ENDPOINT في Cloudflare Worker).',
-      false
-    );
-  }
-  if (!storageProvider && !r2Bound && !b2Enabled) {
-    throw new R2UploadError(
-      'STORAGE_UNAVAILABLE',
-      'تم الوصول إلى Storage Worker بنجاح، لكن لا يوجد مزود تخزين مربوط بعد (أضف أسرار Backblaze B2 أو اربط MEDIA_BUCKET لـ R2).',
+      'تم الوصول إلى Worker لكن مزود Backblaze B2 غير مهيأ بعد (تأكد من ضبط B2_KEY_ID و B2_APPLICATION_KEY و B2_BUCKET_NAME و B2_ENDPOINT و B2_REGION في Cloudflare Worker).',
       false
     );
   }
@@ -804,7 +721,6 @@ export async function verifyWorkerHealth({
     primaryProvider,
     verified: data.verified === true,
     connectionChecked: data.connectionChecked === true,
-    r2Bound,
     b2Bound,
     b2Enabled,
     b2WorkerConfigured,
@@ -848,7 +764,7 @@ export async function executeResumableR2Upload(options: MultipartEngineOptions):
   }
   const workerBaseUrl = urlValidation.normalizedUrl;
 
-  const explicitProvider = options.storageProvider;
+  const storageProvider: StorageProviderId = 'b2';
   const accessLevel: MediaAccessLevel =
     options.accessLevel ?? (options.folder.trim().toLowerCase() === 'branding' ? 'public' : 'private');
   const limits = options.limits ?? DEFAULT_R2_LIMITS;
@@ -857,14 +773,6 @@ export async function executeResumableR2Upload(options: MultipartEngineOptions):
     videoOnly: options.videoOnly,
   });
 
-  const inferInitialProvider = (): StorageProviderId => {
-    if (explicitProvider) return explicitProvider;
-    if (options.quotaStatus?.primaryProvider) return options.quotaStatus.primaryProvider;
-    if (options.quotaStatus?.b2?.enabled && options.quotaStatus?.b2?.verified) return 'b2';
-    return 'r2';
-  };
-
-  let storageProvider: StorageProviderId = inferInitialProvider();
   validateR2FileLimits(options.file.size, spec.mediaKind, limits, options.quotaStatus, storageProvider);
 
   const token = await options.getAuthToken();
@@ -894,23 +802,12 @@ export async function executeResumableR2Upload(options: MultipartEngineOptions):
   emitProgress(0, 'checking', 0, 1);
 
   if (!options.skipHealthCheck) {
-    const health = await verifyWorkerHealth({
+    await verifyWorkerHealth({
       workerBaseUrl,
-      storageProvider: explicitProvider,
+      storageProvider,
       fetchImpl,
       signal: options.signal,
     });
-    if (!explicitProvider) {
-      storageProvider =
-        health.primaryProvider === 'b2' || (health.b2Enabled && !health.r2Bound)
-          ? 'b2'
-          : health.r2Bound
-            ? 'r2'
-            : health.b2Enabled
-              ? 'b2'
-              : 'r2';
-      validateR2FileLimits(options.file.size, spec.mediaKind, limits, options.quotaStatus, storageProvider);
-    }
   }
 
   // Single-shot upload for small files <= 5 MB

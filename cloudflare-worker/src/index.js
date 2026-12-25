@@ -85,21 +85,42 @@ function extractBearerToken(request) {
   return token || null;
 }
 
-function resolveProviderParam(rawValue, defaultProvider = 'r2') {
-  const cleaned = rawValue === undefined || rawValue === null ? '' : String(rawValue).trim().toLowerCase();
-  if (!cleaned) return defaultProvider;
-  if (cleaned === 'r2' || cleaned === 'b2') {
-    return cleaned;
+function sanitizeErrorDetail(message, env) {
+  let clean = String(message || '');
+  const secrets = [env?.B2_KEY_ID, env?.B2_APPLICATION_KEY]
+    .map((val) => String(val || '').trim())
+    .filter((val) => val.length >= 6);
+  for (const secret of secrets) {
+    clean = clean.split(secret).join('[REDACTED]');
   }
-  return null;
+  return clean;
 }
 
-function getDefaultProvider(env, limits = null) {
-  if (limits?.b2Enabled) return 'b2';
-  const b2FlagNotFalse = String(env?.B2_ENABLED ?? '').trim().toLowerCase() !== 'false';
-  if (hasB2Credentials(env) && b2FlagNotFalse) return 'b2';
-  if (env?.MEDIA_BUCKET) return 'r2';
-  return 'r2';
+function rejectInvalidProvider(rawValue, request, env) {
+  const cleaned = rawValue === undefined || rawValue === null ? '' : String(rawValue).trim().toLowerCase();
+  if (!cleaned || cleaned === 'b2') {
+    return null;
+  }
+  if (cleaned === 'r2') {
+    return jsonResponse(
+      {
+        error: 'تم إزالة Cloudflare R2 نهائياً. مزود التخزين الوحيد المعتمد هو Backblaze B2.',
+        code: 'R2_REMOVED',
+      },
+      400,
+      request,
+      env
+    );
+  }
+  return jsonResponse(
+    {
+      error: 'مزود التخزين غير صالح (المعتمد فقط: b2).',
+      code: 'INVALID_STORAGE_PROVIDER',
+    },
+    400,
+    request,
+    env
+  );
 }
 
 function extractB2KeyFromUrlOrParam(rawKey, rawUrl) {
@@ -125,9 +146,8 @@ function resolveAccessLevelParam(rawValue, folder = '') {
   return String(folder || '').trim().toLowerCase() === 'branding' ? 'public' : 'private';
 }
 
-function buildPublicMediaUrl(origin, provider, objectKey) {
-  const prefix = provider === 'b2' ? '/b2/files/' : '/files/';
-  return `${origin}${prefix}${encodeObjectKeySegments(objectKey)}`;
+function buildPublicMediaUrl(origin, objectKey) {
+  return `${origin}/b2/files/${encodeObjectKeySegments(objectKey)}`;
 }
 
 function isMissingMultipartSessionError(err) {
@@ -136,7 +156,7 @@ function isMissingMultipartSessionError(err) {
   return /not found|NoSuchUpload|aborted|expired|\(404\)/i.test(msg);
 }
 
-function storageErrorResponse(provider, err, request, env, { allowSessionNotFound = false } = {}) {
+function storageErrorResponse(err, request, env, { allowSessionNotFound = false } = {}) {
   if (allowSessionNotFound && isMissingMultipartSessionError(err)) {
     return jsonResponse(
       {
@@ -148,14 +168,11 @@ function storageErrorResponse(provider, err, request, env, { allowSessionNotFoun
       env
     );
   }
-  const isB2 = provider === 'b2';
   return jsonResponse(
     {
-      error: isB2
-        ? 'تعذر تنفيذ العملية على خادم Backblaze B2 حالياً.'
-        : 'تعذر تنفيذ العملية على خادم Cloudflare R2 حالياً.',
-      code: isB2 ? 'B2_UNAVAILABLE' : 'R2_UNAVAILABLE',
-      detail: err?.message,
+      error: 'تعذر تنفيذ العملية على خادم Backblaze B2 حالياً.',
+      code: 'B2_UNAVAILABLE',
+      detail: sanitizeErrorDetail(err?.message, env),
     },
     503,
     request,
@@ -187,24 +204,6 @@ export function clearLimitsCacheForTests() {
   cachedLimitsExpiresAt = 0;
 }
 
-async function computeBucketUsage(bucket) {
-  let cursor = undefined;
-  let usedBytes = 0;
-  let fileCount = 0;
-
-  while (true) {
-    const page = await bucket.list(cursor ? { cursor, limit: 1000 } : { limit: 1000 });
-    for (const obj of page.objects || []) {
-      usedBytes += Number(obj.size || 0);
-      fileCount += 1;
-    }
-    if (!page.truncated || !page.cursor) break;
-    cursor = page.cursor;
-  }
-
-  return { usedBytes, fileCount };
-}
-
 function formatSizeMb(bytes) {
   return Number((bytes / (1024 * 1024)).toFixed(2));
 }
@@ -227,7 +226,7 @@ async function requireStaff(request, env, fetchImpl) {
     return {
       ok: false,
       response: jsonResponse(
-        { error: 'تعذر التحقق من جلسة المصادقة.', code: 'AUTH_INVALID', detail: err?.message },
+        { error: 'تعذر التحقق من جلسة المصادقة.', code: 'AUTH_INVALID', detail: sanitizeErrorDetail(err?.message, env) },
         401,
         request,
         env
@@ -277,22 +276,13 @@ async function checkReaderAccess(request, env, fetchImpl) {
   }
 }
 
-async function handleMediaRead({ request, env, fetchImpl, path, provider }) {
-  const prefix = provider === 'b2' ? '/b2/files/' : '/files/';
-  const objectKey = decodeObjectKeyFromPath(path, prefix);
+async function handleB2MediaRead({ request, env, fetchImpl, path }) {
+  const objectKey = decodeObjectKeyFromPath(path, '/b2/files/');
   if (!isValidObjectKey(objectKey)) {
     return jsonResponse({ error: 'مسار الملف غير صالح.' }, 400, request, env);
   }
 
-  if (provider === 'r2' && !env?.MEDIA_BUCKET) {
-    return jsonResponse(
-      { error: 'R2 binding MEDIA_BUCKET غير مهيأ.', code: 'MEDIA_BUCKET_MISSING' },
-      503,
-      request,
-      env
-    );
-  }
-  if (provider === 'b2' && !hasB2Credentials(env)) {
+  if (!hasB2Credentials(env)) {
     return jsonResponse(
       { error: 'خدمة Backblaze B2 غير مهيأة حالياً.', code: 'B2_NOT_CONFIGURED' },
       503,
@@ -310,18 +300,14 @@ async function handleMediaRead({ request, env, fetchImpl, path, provider }) {
   let headObj = null;
   let b2Client = null;
   try {
-    if (provider === 'b2') {
-      b2Client = createB2S3Client(env, fetchImpl);
-      headObj = await b2Client.headObject(objectKey);
-    } else {
-      headObj = await env.MEDIA_BUCKET.head(objectKey);
-    }
+    b2Client = createB2S3Client(env, fetchImpl);
+    headObj = await b2Client.headObject(objectKey);
   } catch (err) {
     return jsonResponse(
       {
-        error: provider === 'b2' ? 'تعذر الوصول إلى ملف Backblaze B2.' : 'تعذر الوصول إلى ملف Cloudflare R2.',
-        code: provider === 'b2' ? 'B2_UNAVAILABLE' : 'R2_UNAVAILABLE',
-        detail: err?.message,
+        error: 'تعذر الوصول إلى ملف Backblaze B2.',
+        code: 'B2_UNAVAILABLE',
+        detail: sanitizeErrorDetail(err?.message, env),
       },
       503,
       request,
@@ -339,17 +325,7 @@ async function handleMediaRead({ request, env, fetchImpl, path, provider }) {
   }
 
   if (!headObj) {
-    return jsonResponse(
-      {
-        error:
-          provider === 'b2'
-            ? 'الملف غير موجود في Backblaze B2.'
-            : 'الملف غير موجود في Cloudflare R2.',
-      },
-      404,
-      request,
-      env
-    );
+    return jsonResponse({ error: 'الملف غير موجود في Backblaze B2.' }, 404, request, env);
   }
 
   const totalSize = Number(headObj.size || 0);
@@ -387,63 +363,38 @@ async function handleMediaRead({ request, env, fetchImpl, path, provider }) {
     return new Response(null, { status: 200, headers });
   }
 
-  if (provider === 'b2') {
-    const forwardedRange =
-      parsedRange.type === 'partial' ? `bytes=${parsedRange.offset}-${parsedRange.end}` : null;
-    const b2Response = await b2Client.getObject(objectKey, forwardedRange);
-    if (!b2Response) {
-      return jsonResponse({ error: 'الملف غير موجود في Backblaze B2.' }, 404, request, env);
-    }
-    if (b2Response.status === 416) {
-      headers.set('Content-Range', `bytes */${totalSize}`);
-      return new Response(null, { status: 416, headers });
-    }
-    if (!b2Response.ok) {
-      await b2Response.body?.cancel?.().catch(() => {});
-      return storageErrorResponse(
-        'b2',
-        new Error(`Backblaze B2 GetObject failed (${b2Response.status})`),
-        request,
-        env
-      );
-    }
-    if (parsedRange.type === 'partial') {
-      headers.set(
-        'Content-Range',
-        b2Response.headers.get('Content-Range') ||
-          `bytes ${parsedRange.offset}-${parsedRange.end}/${parsedRange.totalSize}`
-      );
-      headers.set(
-        'Content-Length',
-        b2Response.headers.get('Content-Length') || String(parsedRange.length)
-      );
-      return new Response(b2Response.body, { status: 206, headers });
-    }
-    headers.set('Content-Length', b2Response.headers.get('Content-Length') || String(totalSize));
-    return new Response(b2Response.body, { status: 200, headers });
+  const forwardedRange =
+    parsedRange.type === 'partial' ? `bytes=${parsedRange.offset}-${parsedRange.end}` : null;
+  const b2Response = await b2Client.getObject(objectKey, forwardedRange);
+  if (!b2Response) {
+    return jsonResponse({ error: 'الملف غير موجود في Backblaze B2.' }, 404, request, env);
   }
-
+  if (b2Response.status === 416) {
+    headers.set('Content-Range', `bytes */${totalSize}`);
+    return new Response(null, { status: 416, headers });
+  }
+  if (!b2Response.ok) {
+    await b2Response.body?.cancel?.().catch(() => {});
+    return storageErrorResponse(
+      new Error(`Backblaze B2 GetObject failed (${b2Response.status})`),
+      request,
+      env
+    );
+  }
   if (parsedRange.type === 'partial') {
-    const rangedObject = await env.MEDIA_BUCKET.get(objectKey, {
-      range: { offset: parsedRange.offset, length: parsedRange.length },
-    });
-    if (!rangedObject) {
-      return jsonResponse({ error: 'تعذر قراءة نطاق الملف المطلوب.' }, 404, request, env);
-    }
     headers.set(
       'Content-Range',
-      `bytes ${parsedRange.offset}-${parsedRange.end}/${parsedRange.totalSize}`
+      b2Response.headers.get('Content-Range') ||
+        `bytes ${parsedRange.offset}-${parsedRange.end}/${parsedRange.totalSize}`
     );
-    headers.set('Content-Length', String(parsedRange.length));
-    return new Response(rangedObject.body, { status: 206, headers });
+    headers.set(
+      'Content-Length',
+      b2Response.headers.get('Content-Length') || String(parsedRange.length)
+    );
+    return new Response(b2Response.body, { status: 206, headers });
   }
-
-  const fullObject = await env.MEDIA_BUCKET.get(objectKey);
-  if (!fullObject) {
-    return jsonResponse({ error: 'الملف غير موجود في Cloudflare R2.' }, 404, request, env);
-  }
-  headers.set('Content-Length', String(totalSize));
-  return new Response(fullObject.body, { status: 200, headers });
+  headers.set('Content-Length', b2Response.headers.get('Content-Length') || String(totalSize));
+  return new Response(b2Response.body, { status: 200, headers });
 }
 
 export function createWorkerHandler({ fetchImpl = fetch } = {}) {
@@ -452,9 +403,11 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
       try {
         const url = new URL(request.url);
         const path = url.pathname;
-        const isR2Read = (request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/files/');
-        const isB2Read = (request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/b2/files/');
-        const isMediaRead = isR2Read || isB2Read;
+        const isLegacyR2Read =
+          (request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/files/');
+        const isB2Read =
+          (request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/b2/files/');
+        const isMediaRead = isLegacyR2Read || isB2Read;
 
         if (request.method === 'OPTIONS') {
           return new Response(null, {
@@ -465,8 +418,6 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
 
         if (request.method === 'GET' && path === '/health') {
           const limits = normalizeEnvLimits(env);
-          const r2Bound = Boolean(env?.MEDIA_BUCKET);
-          const primaryProvider = getDefaultProvider(env, limits);
           const b2Diag = diagnoseB2Config(env);
           const b2VerificationState = !b2Diag.enabledFlag
             ? 'disabled'
@@ -476,13 +427,13 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           return jsonResponse(
             {
               ok: true,
+              // Preserved service identifier for existing GitHub Actions Worker verification guard.
               service: 'midad-r2-worker',
-              provider: primaryProvider === 'b2' ? 'backblaze-b2' : 'cloudflare-r2',
-              primaryProvider,
+              provider: 'backblaze-b2',
+              primaryProvider: 'b2',
               readAccessMode: String(env?.READ_ACCESS_MODE || 'authenticated').trim().toLowerCase(),
-              r2Bound,
               b2Bound: limits.b2CredentialsConfigured,
-              // /health is public and fast: it validates static env configuration only, NOT live S3/R2 connectivity.
+              // /health is public and fast: it validates static env configuration only, NOT live B2 S3 connectivity.
               verified: false,
               connectionChecked: false,
               b2Enabled: limits.b2Enabled,
@@ -511,15 +462,30 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         }
 
         // ---------------------------------------------------------
-        // GET / HEAD /files/* and /b2/files/*
+        // GET / HEAD /files/* (Legacy R2 route — permanently removed)
         // ---------------------------------------------------------
-        if (isMediaRead) {
-          return await handleMediaRead({
+        if (isLegacyR2Read) {
+          return jsonResponse(
+            {
+              error:
+                'تم إيقاف Cloudflare R2 وإزالة ربط MEDIA_BUCKET. الملفات المعتمدة متاحة عبر Backblaze B2 (/b2/files/*) أو روابط HTTPS الخارجية.',
+              code: 'R2_REMOVED',
+            },
+            410,
+            request,
+            env
+          );
+        }
+
+        // ---------------------------------------------------------
+        // GET / HEAD /b2/files/* (Backblaze B2 media read)
+        // ---------------------------------------------------------
+        if (isB2Read) {
+          return await handleB2MediaRead({
             request,
             env,
             fetchImpl,
             path,
-            provider: isB2Read ? 'b2' : 'r2',
           });
         }
 
@@ -555,7 +521,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           try {
             headObj = await b2Client.headObject(objectKey);
           } catch (err) {
-            return storageErrorResponse('b2', err, request, env);
+            return storageErrorResponse(err, request, env);
           }
 
           const isExplicitPublic =
@@ -617,8 +583,6 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const { idToken, auth } = staffCheck;
         const forceLimitsRefresh = path === '/quota' || path === '/providers/status';
         const limits = await resolveDynamicLimits(env, idToken, fetchImpl, forceLimitsRefresh);
-        const defaultProvider = getDefaultProvider(env, limits);
-        const r2AllocatedBytes = limits.r2StorageLimitGb * GIB;
         const b2AllocatedBytes = limits.b2StorageLimitGb * GIB;
 
       if (request.method === 'GET' && path === '/b2/verify') {
@@ -692,7 +656,10 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
               verificationState: 'failed',
               checkedAt,
               code: 'B2_VERIFY_FAILED',
-              error: err?.message || 'فشل اختبار الاتصال الفعلي مع Backblaze B2 عبر ListObjectsV2.',
+              error: sanitizeErrorDetail(
+                err?.message || 'فشل اختبار الاتصال الفعلي مع Backblaze B2 عبر ListObjectsV2.',
+                env
+              ),
               errorCode,
               httpStatus: status,
             },
@@ -704,18 +671,6 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
       }
 
       if (request.method === 'GET' && (path === '/quota' || path === '/providers/status')) {
-        let r2Usage = { usedBytes: 0, fileCount: 0 };
-        let r2Verified = false;
-        let r2Error = null;
-        if (env?.MEDIA_BUCKET) {
-          try {
-            r2Usage = await computeBucketUsage(env.MEDIA_BUCKET);
-            r2Verified = true;
-          } catch (err) {
-            r2Error = err?.message || 'فشل التحقق من Cloudflare R2';
-          }
-        }
-
         const b2Diag = diagnoseB2Config(env);
         const b2CheckedAt = new Date().toISOString();
         let b2Usage = { usedBytes: 0, fileCount: 0 };
@@ -731,7 +686,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
             b2Verified = true;
             b2VerificationState = 'verified';
           } catch (err) {
-            b2Error = err?.message || 'فشل التحقق من اتصال Backblaze B2';
+            b2Error = sanitizeErrorDetail(err?.message || 'فشل التحقق من اتصال Backblaze B2', env);
             b2HttpStatus = Number(err?.status) || null;
             b2ErrorCode = err?.s3Code || (b2HttpStatus ? `HTTP_${b2HttpStatus}` : 'NETWORK_ERROR');
             b2VerificationState = 'failed';
@@ -750,53 +705,24 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           }
         }
 
-        const r2ActiveLimitBytes = r2Verified ? r2AllocatedBytes : 0;
-        const r2RemainingBytes = Math.max(0, r2ActiveLimitBytes - r2Usage.usedBytes);
-        const r2UsedRatio = r2ActiveLimitBytes > 0 ? r2Usage.usedBytes / r2ActiveLimitBytes : 0;
-
         const b2EnabledAndVerified = Boolean(limits.b2Enabled && b2Verified);
         const b2ActiveLimitBytes = b2EnabledAndVerified ? b2AllocatedBytes : 0;
         const b2RemainingBytes = Math.max(0, b2ActiveLimitBytes - b2Usage.usedBytes);
         const b2UsedRatio = b2ActiveLimitBytes > 0 ? b2Usage.usedBytes / b2ActiveLimitBytes : 0;
 
-        const activeTotalLimitBytes = r2ActiveLimitBytes + b2ActiveLimitBytes;
-        const targetTotalBytes = (env?.MEDIA_BUCKET ? r2AllocatedBytes : 0) + b2AllocatedBytes;
-        const combinedUsedBytes =
-          (r2Verified ? r2Usage.usedBytes : 0) + (b2EnabledAndVerified ? b2Usage.usedBytes : 0);
-        const combinedFileCount =
-          (r2Verified ? r2Usage.fileCount : 0) + (b2EnabledAndVerified ? b2Usage.fileCount : 0);
-        const combinedRemainingBytes = Math.max(0, activeTotalLimitBytes - combinedUsedBytes);
-        const primaryProvider = b2EnabledAndVerified ? 'b2' : 'r2';
-        const primaryRatio = activeTotalLimitBytes > 0 ? combinedUsedBytes / activeTotalLimitBytes : 0;
-
         return jsonResponse(
           {
-            provider: primaryProvider === 'b2' ? 'backblaze-b2' : 'cloudflare-r2',
-            primaryProvider,
-            verified: Boolean(b2EnabledAndVerified || r2Verified),
-            r2Bound: Boolean(env?.MEDIA_BUCKET),
+            provider: 'backblaze-b2',
+            primaryProvider: 'b2',
+            verified: b2EnabledAndVerified,
             b2Bound: limits.b2CredentialsConfigured,
-            usedBytes: combinedUsedBytes,
-            totalLimitBytes: activeTotalLimitBytes,
-            targetTotalBytes,
-            remainingBytes: combinedRemainingBytes,
-            fileCount: combinedFileCount,
-            usedPercent: Number((primaryRatio * 100).toFixed(2)),
-            nearLimit: primaryRatio >= QUOTA_WARNING_RATIO,
+            usedBytes: b2EnabledAndVerified ? b2Usage.usedBytes : 0,
+            totalLimitBytes: b2ActiveLimitBytes,
+            remainingBytes: b2RemainingBytes,
+            fileCount: b2EnabledAndVerified ? b2Usage.fileCount : 0,
+            usedPercent: Number((b2UsedRatio * 100).toFixed(2)),
+            nearLimit: b2UsedRatio >= QUOTA_WARNING_RATIO,
             limits,
-            r2: {
-              provider: 'cloudflare-r2',
-              bound: Boolean(env?.MEDIA_BUCKET),
-              verified: r2Verified,
-              usedBytes: r2Usage.usedBytes,
-              allocatedLimitBytes: r2AllocatedBytes,
-              activeLimitBytes: r2ActiveLimitBytes,
-              remainingBytes: r2RemainingBytes,
-              fileCount: r2Usage.fileCount,
-              usedPercent: Number((r2UsedRatio * 100).toFixed(2)),
-              nearLimit: r2UsedRatio >= QUOTA_WARNING_RATIO,
-              error: r2Error,
-            },
             b2: {
               provider: 'backblaze-b2',
               workerConfigured: limits.b2WorkerConfigured,
@@ -855,9 +781,9 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           bodyBytes = await request.arrayBuffer();
         }
 
-        const provider = resolveProviderParam(providerRaw, defaultProvider);
-        if (!provider) {
-          return jsonResponse({ error: 'مزود التخزين غير صالح (المسموح: b2 أو r2).' }, 400, request, env);
+        const providerError = rejectInvalidProvider(providerRaw, request, env);
+        if (providerError) {
+          return providerError;
         }
         const accessLevel = resolveAccessLevelParam(accessLevelRaw, folder);
 
@@ -895,98 +821,37 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           );
         }
 
-        if (provider === 'b2') {
-          if (!limits.b2Enabled) {
-            return jsonResponse(
-              {
-                error: 'خدمة Backblaze B2 غير مفعّلة أو لم تُربط مفاتيحها في Worker بعد.',
-                code: 'B2_NOT_CONFIGURED',
-              },
-              503,
-              request,
-              env
-            );
-          }
-          const b2Client = createB2S3Client(env, fetchImpl);
-          let b2Usage;
-          try {
-            b2Usage = await b2Client.computeBucketUsage();
-          } catch (err) {
-            return jsonResponse(
-              {
-                error: 'تعذر الاتصال بحساب Backblaze B2 للتحقق من السعة.',
-                code: 'B2_UNAVAILABLE',
-                detail: err?.message,
-              },
-              503,
-              request,
-              env
-            );
-          }
-          if (b2Usage.usedBytes + sizeBytes > b2AllocatedBytes) {
-            return jsonResponse(
-              {
-                error: `حصة Backblaze B2 (${limits.b2StorageLimitGb} GB) ممتلئة ولا تكفي لرفع هذا الملف.`,
-                code: 'QUOTA_EXCEEDED',
-              },
-              507,
-              request,
-              env
-            );
-          }
-
-          const objectKey = buildSafeObjectKey(folder, fileName);
-          try {
-            await b2Client.putObject(objectKey, bodyBytes, {
-              httpMetadata: { contentType: descriptor.contentType },
-              customMetadata: {
-                uploadedBy: auth.uid,
-                mediaKind: descriptor.mediaKind,
-                originalName: fileName.slice(0, 120),
-                accessLevel,
-              },
-            });
-          } catch (err) {
-            return storageErrorResponse('b2', err, request, env);
-          }
-
-          const publicUrl = buildPublicMediaUrl(url.origin, 'b2', objectKey);
+        if (!limits.b2Enabled) {
           return jsonResponse(
             {
-              ok: true,
-              storageProvider: 'b2',
-              accessLevel,
-              objectKey,
-              publicUrl,
-              sizeBytes,
-              contentType: descriptor.contentType,
-              mediaKind: descriptor.mediaKind,
+              error: 'خدمة Backblaze B2 غير مفعّلة أو لم تُربط مفاتيحها في Worker بعد.',
+              code: 'B2_NOT_CONFIGURED',
             },
-            201,
-            request,
-            env
-          );
-        }
-
-        if (!env?.MEDIA_BUCKET) {
-          return jsonResponse(
-            { error: 'R2 binding MEDIA_BUCKET غير مهيأ — استخدم Backblaze B2 كمزود أساسي.', code: 'MEDIA_BUCKET_MISSING' },
             503,
             request,
             env
           );
         }
-
-        let usage;
+        const b2Client = createB2S3Client(env, fetchImpl);
+        let b2Usage;
         try {
-          usage = await computeBucketUsage(env.MEDIA_BUCKET);
+          b2Usage = await b2Client.computeBucketUsage();
         } catch (err) {
-          return storageErrorResponse('r2', err, request, env);
-        }
-        if (usage.usedBytes + sizeBytes > r2AllocatedBytes) {
           return jsonResponse(
             {
-              error: `حصة Cloudflare R2 (${limits.r2StorageLimitGb} GB) ممتلئة ولا تكفي لرفع هذا الملف.`,
+              error: 'تعذر الاتصال بحساب Backblaze B2 للتحقق من السعة.',
+              code: 'B2_UNAVAILABLE',
+              detail: sanitizeErrorDetail(err?.message, env),
+            },
+            503,
+            request,
+            env
+          );
+        }
+        if (b2Usage.usedBytes + sizeBytes > b2AllocatedBytes) {
+          return jsonResponse(
+            {
+              error: `حصة Backblaze B2 (${limits.b2StorageLimitGb} GB) ممتلئة ولا تكفي لرفع هذا الملف.`,
               code: 'QUOTA_EXCEEDED',
             },
             507,
@@ -997,10 +862,8 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
 
         const objectKey = buildSafeObjectKey(folder, fileName);
         try {
-          await env.MEDIA_BUCKET.put(objectKey, bodyBytes, {
-            httpMetadata: {
-              contentType: descriptor.contentType,
-            },
+          await b2Client.putObject(objectKey, bodyBytes, {
+            httpMetadata: { contentType: descriptor.contentType },
             customMetadata: {
               uploadedBy: auth.uid,
               mediaKind: descriptor.mediaKind,
@@ -1009,14 +872,14 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
             },
           });
         } catch (err) {
-          return storageErrorResponse('r2', err, request, env);
+          return storageErrorResponse(err, request, env);
         }
 
-        const publicUrl = buildPublicMediaUrl(url.origin, 'r2', objectKey);
+        const publicUrl = buildPublicMediaUrl(url.origin, objectKey);
         return jsonResponse(
           {
             ok: true,
-            storageProvider: 'r2',
+            storageProvider: 'b2',
             accessLevel,
             objectKey,
             publicUrl,
@@ -1043,12 +906,16 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const contentType = String(body?.contentType || '').trim();
         const folder = String(body?.folder || 'general');
         const sizeBytes = Number(body?.sizeBytes || 0);
-        const provider = resolveProviderParam(body?.provider || url.searchParams.get('provider'), defaultProvider);
+        const providerError = rejectInvalidProvider(
+          body?.provider || url.searchParams.get('provider'),
+          request,
+          env
+        );
+        if (providerError) {
+          return providerError;
+        }
         const accessLevel = resolveAccessLevelParam(body?.accessLevel, folder);
 
-        if (!provider) {
-          return jsonResponse({ error: 'مزود التخزين غير صالح (المسموح: b2 أو r2).' }, 400, request, env);
-        }
         if (!fileName || !Number.isFinite(sizeBytes) || sizeBytes <= 0) {
           return jsonResponse({ error: 'بيانات الملف أو الحجم غير صالحة.' }, 400, request, env);
         }
@@ -1071,98 +938,37 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           );
         }
 
-        if (provider === 'b2') {
-          if (!limits.b2Enabled) {
-            return jsonResponse(
-              {
-                error: 'خدمة Backblaze B2 غير مفعّلة أو لم تُربط مفاتيحها في Worker بعد.',
-                code: 'B2_NOT_CONFIGURED',
-              },
-              503,
-              request,
-              env
-            );
-          }
-          const b2Client = createB2S3Client(env, fetchImpl);
-          let b2Usage;
-          try {
-            b2Usage = await b2Client.computeBucketUsage();
-          } catch (err) {
-            return jsonResponse(
-              {
-                error: 'تعذر الاتصال بحساب Backblaze B2 للتحقق من السعة.',
-                code: 'B2_UNAVAILABLE',
-                detail: err?.message,
-              },
-              503,
-              request,
-              env
-            );
-          }
-          if (b2Usage.usedBytes + sizeBytes > b2AllocatedBytes) {
-            return jsonResponse(
-              {
-                error: `المساحة التخزينية المخصصة لـ Backblaze B2 (${limits.b2StorageLimitGb} GB) لا تكفي لهذا الملف.`,
-                code: 'QUOTA_EXCEEDED',
-              },
-              507,
-              request,
-              env
-            );
-          }
-
-          const objectKey = buildSafeObjectKey(folder, fileName);
-          let multipartUpload;
-          try {
-            multipartUpload = await b2Client.createMultipartUpload(objectKey, {
-              httpMetadata: { contentType: descriptor.contentType },
-              customMetadata: {
-                uploadedBy: auth.uid,
-                mediaKind: descriptor.mediaKind,
-                originalName: fileName.slice(0, 120),
-                accessLevel,
-              },
-            });
-          } catch (err) {
-            return storageErrorResponse('b2', err, request, env);
-          }
-
+        if (!limits.b2Enabled) {
           return jsonResponse(
             {
-              ok: true,
-              storageProvider: 'b2',
-              accessLevel,
-              uploadId: multipartUpload.uploadId,
-              objectKey: multipartUpload.key,
-              partSizeBytes: PART_SIZE_BYTES,
-              contentType: descriptor.contentType,
-              mediaKind: descriptor.mediaKind,
+              error: 'خدمة Backblaze B2 غير مفعّلة أو لم تُربط مفاتيحها في Worker بعد.',
+              code: 'B2_NOT_CONFIGURED',
             },
-            201,
-            request,
-            env
-          );
-        }
-
-        if (!env?.MEDIA_BUCKET) {
-          return jsonResponse(
-            { error: 'R2 binding MEDIA_BUCKET غير مهيأ — استخدم Backblaze B2 كمزود أساسي.', code: 'MEDIA_BUCKET_MISSING' },
             503,
             request,
             env
           );
         }
-
-        let usage;
+        const b2Client = createB2S3Client(env, fetchImpl);
+        let b2Usage;
         try {
-          usage = await computeBucketUsage(env.MEDIA_BUCKET);
+          b2Usage = await b2Client.computeBucketUsage();
         } catch (err) {
-          return storageErrorResponse('r2', err, request, env);
-        }
-        if (usage.usedBytes + sizeBytes > r2AllocatedBytes) {
           return jsonResponse(
             {
-              error: `المساحة التخزينية المخصصة لـ Cloudflare R2 (${limits.r2StorageLimitGb} GB) لا تكفي لهذا الملف.`,
+              error: 'تعذر الاتصال بحساب Backblaze B2 للتحقق من السعة.',
+              code: 'B2_UNAVAILABLE',
+              detail: sanitizeErrorDetail(err?.message, env),
+            },
+            503,
+            request,
+            env
+          );
+        }
+        if (b2Usage.usedBytes + sizeBytes > b2AllocatedBytes) {
+          return jsonResponse(
+            {
+              error: `المساحة التخزينية المخصصة لـ Backblaze B2 (${limits.b2StorageLimitGb} GB) لا تكفي لهذا الملف.`,
               code: 'QUOTA_EXCEEDED',
             },
             507,
@@ -1174,10 +980,8 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const objectKey = buildSafeObjectKey(folder, fileName);
         let multipartUpload;
         try {
-          multipartUpload = await env.MEDIA_BUCKET.createMultipartUpload(objectKey, {
-            httpMetadata: {
-              contentType: descriptor.contentType,
-            },
+          multipartUpload = await b2Client.createMultipartUpload(objectKey, {
+            httpMetadata: { contentType: descriptor.contentType },
             customMetadata: {
               uploadedBy: auth.uid,
               mediaKind: descriptor.mediaKind,
@@ -1186,13 +990,13 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
             },
           });
         } catch (err) {
-          return storageErrorResponse('r2', err, request, env);
+          return storageErrorResponse(err, request, env);
         }
 
         return jsonResponse(
           {
             ok: true,
-            storageProvider: 'r2',
+            storageProvider: 'b2',
             accessLevel,
             uploadId: multipartUpload.uploadId,
             objectKey: multipartUpload.key,
@@ -1211,13 +1015,13 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const objectKey = url.searchParams.get('key') || '';
         const uploadId = url.searchParams.get('uploadId') || '';
         const partNumber = Number(url.searchParams.get('partNumber'));
-        const provider = resolveProviderParam(
+        const providerError = rejectInvalidProvider(
           url.searchParams.get('provider') || request.headers.get('X-Storage-Provider'),
-          defaultProvider
+          request,
+          env
         );
-
-        if (!provider) {
-          return jsonResponse({ error: 'مزود التخزين غير صالح.' }, 400, request, env);
+        if (providerError) {
+          return providerError;
         }
         if (!isValidObjectKey(objectKey) || !uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
           return jsonResponse({ error: 'معاملات جزء الرفع (key/uploadId/partNumber) غير صالحة.' }, 400, request, env);
@@ -1228,46 +1032,16 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           return jsonResponse({ error: 'حجم الجزء المرفوع غير صالح.' }, 400, request, env);
         }
 
-        if (provider === 'b2') {
-          if (!limits.b2Enabled) {
-            return jsonResponse({ error: 'خدمة Backblaze B2 غير مفعّلة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
-          }
-          try {
-            const b2Client = createB2S3Client(env, fetchImpl);
-            const uploadedPart = await b2Client.uploadPart(objectKey, uploadId, partNumber, chunkBuffer);
-            return jsonResponse(
-              {
-                ok: true,
-                storageProvider: 'b2',
-                partNumber: uploadedPart.partNumber,
-                etag: uploadedPart.etag,
-              },
-              200,
-              request,
-              env
-            );
-          } catch (err) {
-            return storageErrorResponse('b2', err, request, env, { allowSessionNotFound: true });
-          }
+        if (!limits.b2Enabled) {
+          return jsonResponse({ error: 'خدمة Backblaze B2 غير مفعّلة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
         }
-
-        if (!env?.MEDIA_BUCKET) {
-          return jsonResponse(
-            { error: 'R2 binding MEDIA_BUCKET غير مهيأ — استخدم Backblaze B2 كمزود أساسي.', code: 'MEDIA_BUCKET_MISSING' },
-            503,
-            request,
-            env
-          );
-        }
-
         try {
-          const multipartUpload = env.MEDIA_BUCKET.resumeMultipartUpload(objectKey, uploadId);
-          const uploadedPart = await multipartUpload.uploadPart(partNumber, chunkBuffer);
-
+          const b2Client = createB2S3Client(env, fetchImpl);
+          const uploadedPart = await b2Client.uploadPart(objectKey, uploadId, partNumber, chunkBuffer);
           return jsonResponse(
             {
               ok: true,
-              storageProvider: 'r2',
+              storageProvider: 'b2',
               partNumber: uploadedPart.partNumber,
               etag: uploadedPart.etag,
             },
@@ -1276,7 +1050,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
             env
           );
         } catch (err) {
-          return storageErrorResponse('r2', err, request, env, { allowSessionNotFound: true });
+          return storageErrorResponse(err, request, env, { allowSessionNotFound: true });
         }
       }
 
@@ -1292,10 +1066,13 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const objectKey = String(body?.objectKey || '').trim();
         const uploadId = String(body?.uploadId || '').trim();
         const parts = Array.isArray(body?.parts) ? body.parts : [];
-        const provider = resolveProviderParam(body?.provider || url.searchParams.get('provider'), defaultProvider);
-
-        if (!provider) {
-          return jsonResponse({ error: 'مزود التخزين غير صالح.' }, 400, request, env);
+        const providerError = rejectInvalidProvider(
+          body?.provider || url.searchParams.get('provider'),
+          request,
+          env
+        );
+        if (providerError) {
+          return providerError;
         }
         if (!isValidObjectKey(objectKey) || !uploadId || parts.length === 0) {
           return jsonResponse({ error: 'بيانات إتمام الرفع غير مكتملة.' }, 400, request, env);
@@ -1313,76 +1090,23 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           return jsonResponse({ error: 'بعض أجزاء الملف غير صالحة.' }, 400, request, env);
         }
 
-        if (provider === 'b2') {
-          if (!limits.b2Enabled) {
-            return jsonResponse({ error: 'خدمة Backblaze B2 غير مفعّلة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
-          }
-          const b2Client = createB2S3Client(env, fetchImpl);
-          let finalObj;
-          try {
-            finalObj = await b2Client.completeMultipartUpload(objectKey, uploadId, normalizedParts);
-          } catch (err) {
-            return storageErrorResponse('b2', err, request, env, { allowSessionNotFound: true });
-          }
-          const finalSize = Number(finalObj?.size || 0);
-          const contentType = guessContentTypeFromKey(objectKey, finalObj?.httpMetadata?.contentType);
-          const descriptor = inferMediaDescriptor(objectKey, contentType);
-          const maxAllowed = descriptor ? getMaxBytesForKind(descriptor.mediaKind, limits) : b2AllocatedBytes;
-
-          if (finalSize > maxAllowed) {
-            await b2Client.deleteObject(objectKey).catch(() => {});
-            return jsonResponse(
-              {
-                error: `الحجم النهائي للملف (${formatSizeMb(finalSize)} MB) يتجاوز الحد الأقصى المسموح وتم إلغاؤه.`,
-                code: 'FILE_TOO_LARGE',
-              },
-              413,
-              request,
-              env
-            );
-          }
-
-          const publicUrl = buildPublicMediaUrl(url.origin, 'b2', objectKey);
-          return jsonResponse(
-            {
-              ok: true,
-              storageProvider: 'b2',
-              accessLevel: finalObj?.customMetadata?.accessLevel || 'private',
-              objectKey,
-              publicUrl,
-              sizeBytes: finalSize,
-              contentType,
-              mediaKind: descriptor?.mediaKind || 'ATTACHMENT',
-            },
-            200,
-            request,
-            env
-          );
+        if (!limits.b2Enabled) {
+          return jsonResponse({ error: 'خدمة Backblaze B2 غير مفعّلة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
         }
-
-        if (!env?.MEDIA_BUCKET) {
-          return jsonResponse(
-            { error: 'R2 binding MEDIA_BUCKET غير مهيأ — استخدم Backblaze B2 كمزود أساسي.', code: 'MEDIA_BUCKET_MISSING' },
-            503,
-            request,
-            env
-          );
-        }
-
+        const b2Client = createB2S3Client(env, fetchImpl);
         let finalObj;
         try {
-          const multipartUpload = env.MEDIA_BUCKET.resumeMultipartUpload(objectKey, uploadId);
-          finalObj = await multipartUpload.complete(normalizedParts);
+          finalObj = await b2Client.completeMultipartUpload(objectKey, uploadId, normalizedParts);
         } catch (err) {
-          return storageErrorResponse('r2', err, request, env, { allowSessionNotFound: true });
+          return storageErrorResponse(err, request, env, { allowSessionNotFound: true });
         }
         const finalSize = Number(finalObj?.size || 0);
         const contentType = guessContentTypeFromKey(objectKey, finalObj?.httpMetadata?.contentType);
         const descriptor = inferMediaDescriptor(objectKey, contentType);
-        const maxAllowed = descriptor ? getMaxBytesForKind(descriptor.mediaKind, limits) : r2AllocatedBytes;
+        const maxAllowed = descriptor ? getMaxBytesForKind(descriptor.mediaKind, limits) : b2AllocatedBytes;
 
         if (finalSize > maxAllowed) {
-          await env.MEDIA_BUCKET.delete(objectKey).catch(() => {});
+          await b2Client.deleteObject(objectKey).catch(() => {});
           return jsonResponse(
             {
               error: `الحجم النهائي للملف (${formatSizeMb(finalSize)} MB) يتجاوز الحد الأقصى المسموح وتم إلغاؤه.`,
@@ -1394,11 +1118,11 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           );
         }
 
-        const publicUrl = buildPublicMediaUrl(url.origin, 'r2', objectKey);
+        const publicUrl = buildPublicMediaUrl(url.origin, objectKey);
         return jsonResponse(
           {
             ok: true,
-            storageProvider: 'r2',
+            storageProvider: 'b2',
             accessLevel: finalObj?.customMetadata?.accessLevel || 'private',
             objectKey,
             publicUrl,
@@ -1416,80 +1140,45 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
       if (request.method === 'DELETE' && path === '/multipart/abort') {
         const objectKey = url.searchParams.get('key') || '';
         const uploadId = url.searchParams.get('uploadId') || '';
-        const provider = resolveProviderParam(url.searchParams.get('provider'), defaultProvider);
-        if (!provider) {
-          return jsonResponse({ error: 'مزود التخزين غير صالح.' }, 400, request, env);
+        const providerError = rejectInvalidProvider(url.searchParams.get('provider'), request, env);
+        if (providerError) {
+          return providerError;
         }
         if (!isValidObjectKey(objectKey) || !uploadId) {
           return jsonResponse({ error: 'بيانات الإلغاء غير مكتملة.' }, 400, request, env);
         }
-        if (provider === 'b2') {
-          if (!hasB2Credentials(env)) {
-            return jsonResponse({ error: 'خدمة Backblaze B2 غير مهيأة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
-          }
-          try {
-            await createB2S3Client(env, fetchImpl).abortMultipartUpload(objectKey, uploadId);
-          } catch (err) {
-            if (!isMissingMultipartSessionError(err)) {
-              return storageErrorResponse('b2', err, request, env);
-            }
-          }
-          return jsonResponse({ ok: true, storageProvider: 'b2', aborted: true }, 200, request, env);
-        }
-        if (!env?.MEDIA_BUCKET) {
-          return jsonResponse(
-            { error: 'R2 binding MEDIA_BUCKET غير مهيأ — استخدم Backblaze B2 كمزود أساسي.', code: 'MEDIA_BUCKET_MISSING' },
-            503,
-            request,
-            env
-          );
+        if (!hasB2Credentials(env)) {
+          return jsonResponse({ error: 'خدمة Backblaze B2 غير مهيأة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
         }
         try {
-          const multipartUpload = env.MEDIA_BUCKET.resumeMultipartUpload(objectKey, uploadId);
-          await multipartUpload.abort();
+          await createB2S3Client(env, fetchImpl).abortMultipartUpload(objectKey, uploadId);
         } catch (err) {
           if (!isMissingMultipartSessionError(err)) {
-            return storageErrorResponse('r2', err, request, env);
+            return storageErrorResponse(err, request, env);
           }
         }
-        return jsonResponse({ ok: true, storageProvider: 'r2', aborted: true }, 200, request, env);
+        return jsonResponse({ ok: true, storageProvider: 'b2', aborted: true }, 200, request, env);
       }
 
-      // Delete stored R2 or B2 object independently (never touches other provider)
+      // Delete stored Backblaze B2 object only
       if (request.method === 'DELETE' && path === '/object') {
         const objectKey = url.searchParams.get('key') || '';
-        const provider = resolveProviderParam(url.searchParams.get('provider'), defaultProvider);
-        if (!provider) {
-          return jsonResponse({ error: 'مزود التخزين غير صالح.' }, 400, request, env);
+        const providerError = rejectInvalidProvider(url.searchParams.get('provider'), request, env);
+        if (providerError) {
+          return providerError;
         }
         if (!isValidObjectKey(objectKey)) {
           return jsonResponse({ error: 'مفتاح الملف غير صالح.' }, 400, request, env);
         }
-        if (provider === 'b2') {
-          if (!hasB2Credentials(env)) {
-            return jsonResponse({ error: 'خدمة Backblaze B2 غير مهيأة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
-          }
-          try {
-            await createB2S3Client(env, fetchImpl).deleteObject(objectKey);
-          } catch (err) {
-            return storageErrorResponse('b2', err, request, env);
-          }
-          return jsonResponse({ ok: true, storageProvider: 'b2', deletedKey: objectKey }, 200, request, env);
-        }
-        if (!env?.MEDIA_BUCKET) {
-          return jsonResponse(
-            { error: 'R2 binding MEDIA_BUCKET غير مهيأ — استخدم Backblaze B2 كمزود أساسي.', code: 'MEDIA_BUCKET_MISSING' },
-            503,
-            request,
-            env
-          );
+        if (!hasB2Credentials(env)) {
+          return jsonResponse({ error: 'خدمة Backblaze B2 غير مهيأة.', code: 'B2_NOT_CONFIGURED' }, 503, request, env);
         }
         try {
-          await env.MEDIA_BUCKET.delete(objectKey);
+          await createB2S3Client(env, fetchImpl).deleteObject(objectKey);
         } catch (err) {
-          return storageErrorResponse('r2', err, request, env);
+          return storageErrorResponse(err, request, env);
         }
-        return jsonResponse({ ok: true, storageProvider: 'r2', deletedKey: objectKey }, 200, request, env);
+        return jsonResponse({ ok: true, storageProvider: 'b2', deletedKey: objectKey }, 200, request, env);
       }
 
         return jsonResponse({ error: 'المسار غير موجود.' }, 404, request, env);
@@ -1498,7 +1187,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           {
             error: 'حدث خطأ غير متوقع في خادم الوسائط.',
             code: 'WORKER_INTERNAL_ERROR',
-            detail: err?.message,
+            detail: sanitizeErrorDetail(err?.message, env),
           },
           500,
           request,

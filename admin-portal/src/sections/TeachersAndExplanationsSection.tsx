@@ -360,7 +360,7 @@ export function ExplanationsAndBlocksSection({
   const [blockDuration, setBlockDuration] = useState('');
   const [blockFileSize, setBlockFileSize] = useState('');
   const [blockR2Key, setBlockR2Key] = useState('');
-  const [blockStorageProvider, setBlockStorageProvider] = useState<StorageProviderId>('r2');
+  const [blockStorageProvider, setBlockStorageProvider] = useState<StorageProviderId>('b2');
   const [blockSizeBytes, setBlockSizeBytes] = useState<number | undefined>(undefined);
   const [lastUploadedMeta, setLastUploadedMeta] = useState<R2UploadResult | null>(null);
   const [qaItems, setQaItems] = useState<QaItem[]>([]);
@@ -461,7 +461,7 @@ export function ExplanationsAndBlocksSection({
     setBlockDuration('');
     setBlockFileSize('');
     setBlockR2Key('');
-    setBlockStorageProvider('r2');
+    setBlockStorageProvider('b2');
     setBlockSizeBytes(undefined);
     setLastUploadedMeta(null);
     setQaItems([{ question: '', answer: '' }]);
@@ -835,7 +835,7 @@ export function ExplanationsAndBlocksSection({
                             ? 'الرابط الخارجي'
                             : blockType === 'ASSIGNMENT'
                               ? 'مرفق الواجب / رابط الملف (اختياري)'
-                              : 'رابط الملف / أو ارفعه مباشرة إلى Cloudflare R2'
+                              : 'رابط الملف / أو ارفعه مباشرة إلى Backblaze B2'
                     }
                     value={blockMediaUrl}
                     onChange={(url, size) => {
@@ -847,7 +847,7 @@ export function ExplanationsAndBlocksSection({
                       if (size) setBlockFileSize(size);
                       if (!url.trim()) {
                         setBlockR2Key('');
-                        setBlockStorageProvider('r2');
+                        setBlockStorageProvider('b2');
                         setBlockSizeBytes(undefined);
                         setLastUploadedMeta(null);
                       }

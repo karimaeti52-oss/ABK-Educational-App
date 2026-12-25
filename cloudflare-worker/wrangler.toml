@@ -3,13 +3,8 @@ main = "src/index.js"
 compatibility_date = "2025-02-01"
 workers_dev = true
 
-# Optional legacy Cloudflare R2 binding:
-# Leave commented out when deploying Backblaze B2-only so `wrangler deploy` succeeds
-# even if R2 is not activated on the Cloudflare account.
-# Uncomment ONLY if you have an active R2 bucket named `midad-edu-media` for legacy `/files/*` reads.
-# [[r2_buckets]]
-# binding = "MEDIA_BUCKET"
-# bucket_name = "midad-edu-media"
+# Backblaze B2 is the sole storage provider for Midad Educational App.
+# Cloudflare R2 / MEDIA_BUCKET binding has been permanently removed.
 
 [vars]
 FIREBASE_PROJECT_ID = "gen-lang-client-0343268738"
@@ -19,7 +14,6 @@ READ_ACCESS_MODE = "authenticated"
 DEFAULT_MAX_VIDEO_MB = "200"
 DEFAULT_MAX_PDF_MB = "100"
 DEFAULT_MAX_IMAGE_MB = "20"
-DEFAULT_R2_LIMIT_GB = "10"
 DEFAULT_TOTAL_LIMIT_GB = "10"
 DEFAULT_B2_LIMIT_GB = "10"
 B2_ENABLED = "true"

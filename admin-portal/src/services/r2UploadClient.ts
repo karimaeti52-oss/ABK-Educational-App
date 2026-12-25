@@ -91,22 +91,11 @@ export async function fetchWorkerHealthStatus(
 }
 
 export function resolvePreferredStorageProvider(
-  quotaStatus?: R2QuotaStatus | null,
-  healthStatus?: WorkerHealthCheckResult | null,
-  fallback: StorageProviderId = 'r2'
+  _quotaStatus?: R2QuotaStatus | null,
+  _healthStatus?: WorkerHealthCheckResult | null,
+  _fallback: StorageProviderId = 'b2'
 ): StorageProviderId {
-  if (quotaStatus) {
-    if (quotaStatus.b2?.enabled === true && quotaStatus.b2?.verified === true) return 'b2';
-    if (quotaStatus.r2Bound && quotaStatus.r2?.verified !== false) return 'r2';
-    return fallback;
-  }
-  if (healthStatus) {
-    if (healthStatus.b2Verified === true && healthStatus.b2Enabled && healthStatus.primaryProvider === 'b2') {
-      return 'b2';
-    }
-    if (healthStatus.r2Bound) return 'r2';
-  }
-  return fallback;
+  return 'b2';
 }
 
 async function getCurrentIdToken(): Promise<string> {
@@ -129,11 +118,11 @@ export async function fetchR2QuotaStatus(
   }
 
   const baseUrl = urlStatus.normalizedUrl;
-  // Step 1: Verify Worker HTTP /health + active storage provider (B2 and/or R2)
-  const health = await verifyWorkerHealth({ workerBaseUrl: baseUrl });
+  // Step 1: Verify Worker HTTP /health + Backblaze B2 configuration
+  const health = await verifyWorkerHealth({ workerBaseUrl: baseUrl, storageProvider: 'b2' });
   cachedWorkerHealth = { baseUrl, data: health, fetchedAt: Date.now() };
 
-  // Step 2: Authenticated live quota check against Backblaze B2 & Cloudflare R2
+  // Step 2: Authenticated live quota check against Backblaze B2 (ListObjectsV2)
   const token = await getCurrentIdToken();
   const raw = (await fetchJsonOrThrow(
     fetch,
@@ -142,29 +131,21 @@ export async function fetchR2QuotaStatus(
     20_000
   )) as Partial<R2QuotaStatus>;
 
-  const r2Bound = raw.r2Bound === true;
   const b2Verified = Boolean(raw.b2?.enabled && raw.b2?.verified);
   const b2Bound = raw.b2Bound === true || Boolean(raw.b2?.workerConfigured) || b2Verified;
-  const r2Verified = Boolean(r2Bound && (raw.r2 ? raw.r2.verified : raw.verified));
-  const verified = Boolean(b2Verified || r2Verified || (raw.verified === true && r2Bound));
-  const primaryProvider: StorageProviderId =
-    b2Verified && (raw.primaryProvider === 'b2' || !r2Verified) ? 'b2' : 'r2';
 
   const parsedQuota: R2QuotaStatus = {
-    provider: primaryProvider === 'b2' ? 'backblaze-b2' : 'cloudflare-r2',
-    primaryProvider,
-    verified,
-    r2Bound,
+    provider: 'backblaze-b2',
+    primaryProvider: 'b2',
+    verified: b2Verified,
     b2Bound,
-    usedBytes: Number(raw.usedBytes || 0),
-    totalLimitBytes: Number(raw.totalLimitBytes || 0),
-    targetTotalBytes: raw.targetTotalBytes !== undefined ? Number(raw.targetTotalBytes) : undefined,
-    remainingBytes: Number(raw.remainingBytes || 0),
-    fileCount: Number(raw.fileCount || 0),
-    usedPercent: Number(raw.usedPercent || 0),
-    nearLimit: Boolean(raw.nearLimit),
+    usedBytes: b2Verified ? Number(raw.usedBytes || 0) : 0,
+    totalLimitBytes: b2Verified ? Number(raw.totalLimitBytes || 0) : 0,
+    remainingBytes: b2Verified ? Number(raw.remainingBytes || 0) : 0,
+    fileCount: b2Verified ? Number(raw.fileCount || 0) : 0,
+    usedPercent: b2Verified ? Number(raw.usedPercent || 0) : 0,
+    nearLimit: b2Verified ? Boolean(raw.nearLimit) : false,
     limits: raw.limits || resolveR2StorageLimits(platformConfig),
-    r2: raw.r2,
     b2: raw.b2,
   };
   cachedLiveQuota = { baseUrl, data: parsedQuota, fetchedAt: Date.now() };
@@ -225,14 +206,19 @@ export async function verifyB2ConnectionLive(
 }
 
 export function inferStorageProviderFromUrl(
-  fileUrl?: string | null,
-  explicitProvider?: StorageProviderId
+  _fileUrl?: string | null,
+  _explicitProvider?: string | null
 ): StorageProviderId {
-  if (explicitProvider === 'b2') return 'b2';
-  if (explicitProvider === 'r2') return 'r2';
-  if (fileUrl && fileUrl.includes('/b2/files/')) return 'b2';
-  if (fileUrl && fileUrl.includes('/files/')) return 'r2';
-  return 'r2';
+  return 'b2';
+}
+
+export function isLegacyR2FileUrl(
+  fileUrl?: string | null,
+  explicitProvider?: string | null
+): boolean {
+  if (explicitProvider === 'r2') return true;
+  if (fileUrl && /\/files\//.test(fileUrl) && !fileUrl.includes('/b2/files/')) return true;
+  return false;
 }
 
 export async function fetchSignedB2Url({
@@ -269,16 +255,18 @@ export async function fetchSignedB2Url({
 export async function deleteR2ObjectIfConfigured(
   objectKey: string | undefined | null,
   platformConfig?: Partial<PlatformConfig> | null,
-  provider?: StorageProviderId,
+  provider?: string | null,
   fileUrl?: string | null
 ): Promise<boolean> {
   if (!objectKey) return false;
+  // Never attempt to delete legacy R2 or external HTTPS files through Backblaze B2.
+  if (isLegacyR2FileUrl(fileUrl, provider)) return false;
+  if (fileUrl && /^https?:\/\//i.test(fileUrl) && !fileUrl.includes('/b2/files/')) return false;
   const baseUrl = resolveActiveR2WorkerUrl(platformConfig);
   if (!baseUrl) return false;
-  const targetProvider = inferStorageProviderFromUrl(fileUrl, provider);
   const token = await getCurrentIdToken();
   const res = await fetch(
-    `${baseUrl}/object?key=${encodeURIComponent(objectKey)}&provider=${targetProvider}`,
+    `${baseUrl}/object?key=${encodeURIComponent(objectKey)}&provider=b2`,
     {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
@@ -290,7 +278,7 @@ export async function deleteR2ObjectIfConfigured(
 export function checkSavedResumableR2Session(
   file: File,
   folderPath: string,
-  storageProvider: StorageProviderId = 'r2'
+  storageProvider: StorageProviderId = 'b2'
 ) {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   return loadSavedUploadSession(
@@ -303,7 +291,7 @@ export async function abortSavedResumableR2Session(
   file: File,
   folderPath: string,
   platformConfig?: Partial<PlatformConfig> | null,
-  storageProvider: StorageProviderId = 'r2'
+  storageProvider: StorageProviderId = 'b2'
 ): Promise<void> {
   if (typeof window === 'undefined' || !window.localStorage) return;
   const fp = buildFileFingerprint(file, folderPath, storageProvider);
@@ -315,12 +303,8 @@ export async function abortSavedResumableR2Session(
   if (!baseUrl || !firebaseAuth.currentUser) return;
   try {
     const token = await firebaseAuth.currentUser.getIdToken();
-    const resolvedProvider =
-      saved.storageProvider === 'b2' || saved.storageProvider === 'r2'
-        ? saved.storageProvider
-        : storageProvider;
     await fetch(
-      `${baseUrl}/multipart/abort?key=${encodeURIComponent(saved.objectKey)}&uploadId=${encodeURIComponent(saved.uploadId)}&provider=${resolvedProvider}`,
+      `${baseUrl}/multipart/abort?key=${encodeURIComponent(saved.objectKey)}&uploadId=${encodeURIComponent(saved.uploadId)}&provider=b2`,
       { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
     );
   } catch {
@@ -349,9 +333,7 @@ export function startR2ResumableUpload(
 ): ActiveR2UploadController {
   const abortController = new AbortController();
   const effectiveQuota = options.quotaStatus ?? peekCachedR2QuotaStatus(options.platformConfig);
-  const effectiveHealth = peekCachedWorkerHealthStatus(options.platformConfig);
-  const storageProvider: StorageProviderId =
-    options.storageProvider ?? resolvePreferredStorageProvider(effectiveQuota, effectiveHealth, 'r2');
+  const storageProvider: StorageProviderId = 'b2';
   let pausedFlag = false;
   const urlStatus = resolveActiveR2WorkerUrlStatus(options.platformConfig);
 

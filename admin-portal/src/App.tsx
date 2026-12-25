@@ -216,8 +216,12 @@ export default function App() {
 
     const silentIgnore = () => {};
     const unsubs = [
-      subscribePlatformConfig((platformConfig: PlatformConfig) =>
-        setStore((prev) => ({ ...prev, platformConfig }))
+      subscribePlatformConfig(
+        (platformConfig: PlatformConfig) =>
+          setStore((prev) => ({ ...prev, platformConfig })),
+        (err) => {
+          showToast(`تعذر قراءة إعدادات المنصة من Firestore: ${err.message}`, true);
+        }
       ),
       subscribeCollection<CatalogNode>('catalogNodes', (nodes) =>
         setStore((prev) => ({ ...prev, nodes }))

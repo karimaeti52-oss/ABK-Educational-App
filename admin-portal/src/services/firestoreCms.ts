@@ -44,6 +44,7 @@ import { deleteR2ObjectIfConfigured } from './r2UploadClient';
 import { DEFAULT_R2_LIMITS, PERMANENT_MIDAD_APK_URL, type R2UploadResult } from '../utils/r2Upload';
 import {
   buildSanitizedPlatformConfigPayload,
+  findStrayPlatformConfigKeys,
   formatPlatformSettingsSaveError,
   payloadIncludesStorageSettings,
   runPlatformConfigSavePreflight,
@@ -79,20 +80,27 @@ export function subscribeCollection<T extends { id: string }>(
 }
 
 export function subscribePlatformConfig(
-  onData: (config: PlatformConfig) => void
+  onData: (config: PlatformConfig) => void,
+  onError?: (err: Error) => void
 ): Unsubscribe {
-  return onSnapshot(doc(firestoreDb, 'platformConfig', 'main'), (snap) => {
-    if (snap.exists()) {
-      const remote = snap.data() as Partial<PlatformConfig>;
-      const merged: PlatformConfig = { ...DEFAULT_PLATFORM_CONFIG, ...remote };
-      if (!String(merged.r2WorkerBaseUrl || '').trim() && DEFAULT_PLATFORM_CONFIG.r2WorkerBaseUrl) {
-        merged.r2WorkerBaseUrl = DEFAULT_PLATFORM_CONFIG.r2WorkerBaseUrl;
+  return onSnapshot(
+    doc(firestoreDb, 'platformConfig', 'main'),
+    (snap) => {
+      if (snap.exists()) {
+        const remote = snap.data() as Partial<PlatformConfig>;
+        const merged: PlatformConfig = { ...DEFAULT_PLATFORM_CONFIG, ...remote };
+        if (!String(merged.r2WorkerBaseUrl || '').trim() && DEFAULT_PLATFORM_CONFIG.r2WorkerBaseUrl) {
+          merged.r2WorkerBaseUrl = DEFAULT_PLATFORM_CONFIG.r2WorkerBaseUrl;
+        }
+        onData(merged);
+      } else {
+        onData(DEFAULT_PLATFORM_CONFIG);
       }
-      onData(merged);
-    } else {
-      onData(DEFAULT_PLATFORM_CONFIG);
+    },
+    (err) => {
+      onError?.(err);
     }
-  });
+  );
 }
 
 const cmsEnv: Record<string, string | undefined> =
@@ -122,9 +130,9 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   maxVideoSizeMb: DEFAULT_R2_LIMITS.maxVideoSizeMb,
   maxPdfSizeMb: DEFAULT_R2_LIMITS.maxPdfSizeMb,
   maxImageSizeMb: DEFAULT_R2_LIMITS.maxImageSizeMb,
-  r2StorageLimitGb: DEFAULT_R2_LIMITS.r2StorageLimitGb,
   b2StorageLimitGb: DEFAULT_R2_LIMITS.b2StorageLimitGb,
-  b2Enabled: DEFAULT_R2_LIMITS.b2Enabled,
+  b2Enabled: false,
+  primaryStorageProvider: 'b2',
   totalStorageLimitGb: DEFAULT_R2_LIMITS.totalStorageLimitGb,
   updatedBy: 'system',
 };
@@ -249,7 +257,7 @@ export async function hardDeleteEntity(
   label: string,
   options?: {
     r2ObjectKey?: string;
-    storageProvider?: 'r2' | 'b2';
+    storageProvider?: string;
     fileUrl?: string;
     platformConfig?: Partial<PlatformConfig>;
   }
@@ -415,7 +423,7 @@ export async function savePlatformConfig(
 
   if (payloadIncludesStorageSettings(normalizedPayload) && staff && staff.role !== 'SUPER_ADMIN') {
     throw new PlatformConfigSaveError(
-      'تعديل إعدادات التخزين (Backblaze B2 / Cloudflare R2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.'
+      'تعديل إعدادات التخزين (Backblaze B2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.'
     );
   }
 
@@ -464,11 +472,25 @@ export async function savePlatformConfig(
           scope,
           forceRefreshToken: true,
         }).catch(() => preflight);
+        let strayKeysHint = '';
+        if (scope !== 'full') {
+          try {
+            const existingSnap = await getDoc(configRef);
+            const strayKeys = existingSnap.exists()
+              ? findStrayPlatformConfigKeys(existingSnap.data() as Record<string, unknown>)
+              : [];
+            if (strayKeys.length > 0) {
+              strayKeysHint = ` تم اكتشاف حقول قديمة غير مسموح بها داخل وثيقة platformConfig/main تمنع الدمج (${strayKeys.join(', ')}) — احفظ من تبويب إعدادات التخزين لإعادة كتابة الوثيقة بشكل نظيف.`;
+            }
+          } catch {
+            // Keep original permission diagnostic message.
+          }
+        }
         throw new PlatformConfigSaveError(
-          formatPlatformSettingsSaveError(retryErr, staff, {
+          `${formatPlatformSettingsSaveError(retryErr, staff, {
             preflight: refreshedPreflight,
             databaseId: FIRESTORE_DATABASE_ID,
-          }),
+          })}${strayKeysHint}`,
           refreshedPreflight
         );
       }

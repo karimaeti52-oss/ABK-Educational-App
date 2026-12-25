@@ -42,7 +42,6 @@ export const PLATFORM_CONFIG_STORAGE_KEYS = [
   'maxVideoSizeMb',
   'maxPdfSizeMb',
   'maxImageSizeMb',
-  'r2StorageLimitGb',
   'b2StorageLimitGb',
   'b2Enabled',
   'primaryStorageProvider',
@@ -53,9 +52,15 @@ export const PLATFORM_CONFIG_ALLOWED_KEYS = new Set<string>([
   ...PLATFORM_CONFIG_BRANDING_KEYS,
   ...PLATFORM_CONFIG_TOGGLE_KEYS,
   ...PLATFORM_CONFIG_STORAGE_KEYS,
+  'r2StorageLimitGb', // Accepted only when reading legacy docs; never written by Admin Portal.
   'updatedBy',
   'updatedAt',
 ]);
+
+export function findStrayPlatformConfigKeys(rawDoc?: Record<string, unknown> | null): string[] {
+  if (!rawDoc || typeof rawDoc !== 'object') return [];
+  return Object.keys(rawDoc).filter((key) => !PLATFORM_CONFIG_ALLOWED_KEYS.has(key));
+}
 
 const FORBIDDEN_SECRET_KEYS = new Set([
   'b2keyid',
@@ -114,10 +119,8 @@ export function normalizeHexColor(value: unknown, fallback: string, allowEmpty =
   return fallback;
 }
 
-function normalizeStorageProvider(value: unknown, b2Enabled: boolean): StorageProviderId {
-  if (value === 'b2' && b2Enabled) return 'b2';
-  if (value === 'r2') return 'r2';
-  return b2Enabled ? 'b2' : 'r2';
+function normalizeStorageProvider(_value: unknown): StorageProviderId {
+  return 'b2';
 }
 
 function sanitizeBottomNavItems(items: unknown): BottomNavConfigItem[] | undefined {
@@ -278,11 +281,7 @@ export function buildSanitizedPlatformConfigPayload({
       payload.maxImageSizeMb = clampInt(config.maxImageSizeMb, 20, 1, 256);
     }
     const safeB2Enabled = config.b2Enabled === true;
-    const safeR2Limit = clampInt(config.r2StorageLimitGb, 10, 1, 500);
-    const safeB2Limit = clampInt(config.b2StorageLimitGb, 10, 0, 500);
-    if (config.r2StorageLimitGb !== undefined) {
-      payload.r2StorageLimitGb = safeR2Limit;
-    }
+    const safeB2Limit = clampInt(config.b2StorageLimitGb, 10, 1, 500);
     if (config.b2StorageLimitGb !== undefined) {
       payload.b2StorageLimitGb = safeB2Limit;
     }
@@ -290,15 +289,10 @@ export function buildSanitizedPlatformConfigPayload({
       payload.b2Enabled = safeB2Enabled;
     }
     if (config.primaryStorageProvider !== undefined || config.b2Enabled !== undefined) {
-      payload.primaryStorageProvider = normalizeStorageProvider(config.primaryStorageProvider, safeB2Enabled);
+      payload.primaryStorageProvider = normalizeStorageProvider(config.primaryStorageProvider);
     }
-    if (config.totalStorageLimitGb !== undefined) {
-      payload.totalStorageLimitGb = clampInt(
-        config.totalStorageLimitGb,
-        safeB2Enabled ? safeR2Limit + safeB2Limit : safeR2Limit,
-        1,
-        1000
-      );
+    if (config.totalStorageLimitGb !== undefined || config.b2StorageLimitGb !== undefined) {
+      payload.totalStorageLimitGb = safeB2Limit;
     }
   }
 
@@ -424,18 +418,16 @@ export function validatePlatformConfigAgainstRules(
   checkOptionalIntRange(payload, 'maxVideoSizeMb', 1, 2048, errors);
   checkOptionalIntRange(payload, 'maxPdfSizeMb', 1, 1024, errors);
   checkOptionalIntRange(payload, 'maxImageSizeMb', 1, 256, errors);
-  checkOptionalIntRange(payload, 'r2StorageLimitGb', 1, 500, errors);
-  checkOptionalIntRange(payload, 'b2StorageLimitGb', 0, 500, errors);
+  checkOptionalIntRange(payload, 'b2StorageLimitGb', 1, 500, errors);
   checkOptionalIntRange(payload, 'totalStorageLimitGb', 1, 1000, errors);
 
   if (
     'primaryStorageProvider' in payload &&
     payload.primaryStorageProvider !== null &&
     payload.primaryStorageProvider !== undefined &&
-    payload.primaryStorageProvider !== 'r2' &&
     payload.primaryStorageProvider !== 'b2'
   ) {
-    errors.push("الحقل primaryStorageProvider يجب أن يكون 'r2' أو 'b2'.");
+    errors.push("الحقل primaryStorageProvider يجب أن يكون 'b2' فقط.");
   }
 
   return {
@@ -668,7 +660,7 @@ export async function runPlatformConfigSavePreflight({
     return {
       ok: false,
       reasonCode: 'NOT_SUPER_ADMIN',
-      userMessage: `تم منع الحفظ مسبقاً: تعديل إعدادات التخزين (Storage Worker URL / R2 / B2) يتطلب دور SUPER_ADMIN نشطاً في وثيقة admins/{uid}، بينما الدور الفعلي المعتمد في قواعد Firestore هو ${resolvedRole || 'STUDENT'}${detail}.`,
+      userMessage: `تم منع الحفظ مسبقاً: تعديل إعدادات التخزين (Backblaze B2 / Worker URL) يتطلب دور SUPER_ADMIN نشطاً في وثيقة admins/{uid}، بينما الدور الفعلي المعتمد في قواعد Firestore هو ${resolvedRole || 'STUDENT'}${detail}.`,
       databaseId,
       documentPath: PLATFORM_CONFIG_DOC_PATH,
       includesStorageSettings,
@@ -749,7 +741,7 @@ export function formatPlatformSettingsSaveError(
   const targetDb = context?.databaseId || preflight?.databaseId || MIDAD_NAMED_FIRESTORE_DB_ID;
 
   if (staff && staff.role !== 'SUPER_ADMIN') {
-    return 'رفضت قواعد Firestore التعديل: تغيير إعدادات التخزين (Backblaze B2 / Cloudflare R2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.';
+    return 'رفضت قواعد Firestore التعديل: تغيير إعدادات التخزين (Backblaze B2) مقتصر على المدير العام النشط (SUPER_ADMIN) فقط.';
   }
 
   if (staff?.warnings && staff.warnings.length > 0) {

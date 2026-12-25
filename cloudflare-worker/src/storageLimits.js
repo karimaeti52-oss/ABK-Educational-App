@@ -5,13 +5,11 @@ export const DEFAULT_LIMITS = {
   maxPdfSizeMb: 100,
   maxImageSizeMb: 20,
   totalStorageLimitGb: 10,
-  targetStorageLimitGb: 20,
-  r2StorageLimitGb: 10,
   b2StorageLimitGb: 10,
   b2Enabled: false,
 };
 
-export const PART_SIZE_BYTES = 5 * 1024 * 1024; // R2 / B2 S3 minimum part size (5 MiB, except final part)
+export const PART_SIZE_BYTES = 5 * 1024 * 1024; // Backblaze B2 S3 minimum part size (5 MiB, except final part)
 export const MAX_SINGLE_UPLOAD_BYTES = 20 * 1024 * 1024;
 export const QUOTA_WARNING_RATIO = 0.85;
 
@@ -54,20 +52,15 @@ export function normalizeEnvLimits(env, dynamicConfig = null) {
     return Math.min(max, Math.max(min, rounded));
   };
 
-  const r2StorageLimitGb = toPositiveInt(
-    dynamicConfig?.r2StorageLimitGb ?? env?.DEFAULT_R2_LIMIT_GB ?? env?.DEFAULT_TOTAL_LIMIT_GB,
-    DEFAULT_LIMITS.r2StorageLimitGb,
+  const b2StorageLimitGb = toPositiveInt(
+    dynamicConfig?.b2StorageLimitGb ?? env?.DEFAULT_B2_LIMIT_GB ?? env?.DEFAULT_TOTAL_LIMIT_GB,
+    DEFAULT_LIMITS.b2StorageLimitGb,
     1,
     500
   );
-  const b2StorageLimitGb = toPositiveInt(
-    dynamicConfig?.b2StorageLimitGb ?? env?.DEFAULT_B2_LIMIT_GB,
-    DEFAULT_LIMITS.b2StorageLimitGb,
-    0,
-    500
-  );
 
-  // Backblaze B2 activates ONLY when valid B2 S3 secrets exist in Worker env and Worker does not set B2_ENABLED="false".
+  // Backblaze B2 is the sole storage provider and activates ONLY when valid B2 S3 secrets
+  // exist in Worker env and Worker does not set B2_ENABLED="false".
   // Firestore alone can never enable B2 without valid Worker S3 secrets.
   const rawWorkerFlag =
     env?.B2_ENABLED === undefined || env?.B2_ENABLED === null || String(env.B2_ENABLED).trim() === ''
@@ -77,15 +70,8 @@ export function normalizeEnvLimits(env, dynamicConfig = null) {
   const b2CredentialsConfigured = hasB2Credentials(env);
   const b2WorkerConfigured = b2WorkerFlag && b2CredentialsConfigured;
   const b2Enabled = b2WorkerConfigured;
-  const primaryProvider = b2Enabled ? 'b2' : env?.MEDIA_BUCKET ? 'r2' : 'b2';
-
-  const targetStorageLimitGb = r2StorageLimitGb + b2StorageLimitGb;
-  const totalStorageLimitGb =
-    env?.MEDIA_BUCKET && b2Enabled
-      ? r2StorageLimitGb + b2StorageLimitGb
-      : b2Enabled
-        ? b2StorageLimitGb
-        : r2StorageLimitGb;
+  const primaryProvider = 'b2';
+  const totalStorageLimitGb = b2StorageLimitGb;
 
   return {
     maxVideoSizeMb: toPositiveInt(
@@ -107,8 +93,6 @@ export function normalizeEnvLimits(env, dynamicConfig = null) {
       256
     ),
     totalStorageLimitGb,
-    targetStorageLimitGb,
-    r2StorageLimitGb,
     b2StorageLimitGb,
     b2Enabled,
     b2WorkerConfigured,
