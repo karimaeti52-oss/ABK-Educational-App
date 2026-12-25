@@ -468,6 +468,11 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           const r2Bound = Boolean(env?.MEDIA_BUCKET);
           const primaryProvider = getDefaultProvider(env, limits);
           const b2Diag = diagnoseB2Config(env);
+          const b2VerificationState = !b2Diag.enabledFlag
+            ? 'disabled'
+            : !b2Diag.valid
+              ? 'not_configured'
+              : 'not_checked';
           return jsonResponse(
             {
               ok: true,
@@ -477,10 +482,15 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
               readAccessMode: String(env?.READ_ACCESS_MODE || 'authenticated').trim().toLowerCase(),
               r2Bound,
               b2Bound: limits.b2CredentialsConfigured,
-              verified: Boolean(limits.b2Enabled || r2Bound),
+              // /health is public and fast: it validates static env configuration only, NOT live S3/R2 connectivity.
+              verified: false,
+              connectionChecked: false,
               b2Enabled: limits.b2Enabled,
               b2WorkerConfigured: limits.b2WorkerConfigured,
+              b2CredentialsConfigured: limits.b2CredentialsConfigured,
               b2Verified: false,
+              b2VerificationState,
+              b2VerificationEndpoint: '/b2/verify',
               b2ConfigStatus: {
                 valid: b2Diag.valid,
                 enabledFlag: b2Diag.enabledFlag,
@@ -611,6 +621,88 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const r2AllocatedBytes = limits.r2StorageLimitGb * GIB;
         const b2AllocatedBytes = limits.b2StorageLimitGb * GIB;
 
+      if (request.method === 'GET' && path === '/b2/verify') {
+        const b2Diag = diagnoseB2Config(env);
+        const checkedAt = new Date().toISOString();
+        if (!limits.b2WorkerConfigured) {
+          const verificationState = !b2Diag.enabledFlag ? 'disabled' : 'not_configured';
+          const issues = [
+            b2Diag.missingVars.length ? `مفقود: ${b2Diag.missingVars.join(', ')}` : '',
+            b2Diag.invalidVars.length ? `غير صالح: ${b2Diag.invalidVars.join(', ')}` : '',
+          ].filter(Boolean);
+          const errorMsg = !b2Diag.enabledFlag
+            ? 'متغير B2_ENABLED مضبوط على false في إعدادات Worker.'
+            : `إعدادات Backblaze B2 غير مكتملة في Worker (${issues.join(' | ')}).`;
+          return jsonResponse(
+            {
+              ok: false,
+              provider: 'backblaze-b2',
+              configValid: b2Diag.valid,
+              credentialsConfigured: limits.b2CredentialsConfigured,
+              workerConfigured: false,
+              b2Verified: false,
+              verificationState,
+              checkedAt,
+              code: 'B2_NOT_CONFIGURED',
+              error: errorMsg,
+              errorCode: verificationState === 'disabled' ? 'B2_DISABLED' : 'B2_NOT_CONFIGURED',
+              httpStatus: 503,
+            },
+            503,
+            request,
+            env
+          );
+        }
+
+        try {
+          const b2Client = createB2S3Client(env, fetchImpl);
+          const check = await b2Client.verifyConnection();
+          return jsonResponse(
+            {
+              ok: true,
+              provider: 'backblaze-b2',
+              configValid: b2Diag.valid,
+              credentialsConfigured: limits.b2CredentialsConfigured,
+              workerConfigured: true,
+              b2Verified: true,
+              verificationState: 'verified',
+              checkedAt: check.checkedAt,
+              sampleObjectCount: check.sampleObjectCount,
+              isTruncated: check.isTruncated,
+              region: check.region,
+              error: null,
+              errorCode: null,
+              httpStatus: 200,
+            },
+            200,
+            request,
+            env
+          );
+        } catch (err) {
+          const status = Number(err?.status) || 503;
+          const errorCode = err?.s3Code || `HTTP_${status}`;
+          return jsonResponse(
+            {
+              ok: false,
+              provider: 'backblaze-b2',
+              configValid: b2Diag.valid,
+              credentialsConfigured: limits.b2CredentialsConfigured,
+              workerConfigured: true,
+              b2Verified: false,
+              verificationState: 'failed',
+              checkedAt,
+              code: 'B2_VERIFY_FAILED',
+              error: err?.message || 'فشل اختبار الاتصال الفعلي مع Backblaze B2 عبر ListObjectsV2.',
+              errorCode,
+              httpStatus: status,
+            },
+            503,
+            request,
+            env
+          );
+        }
+      }
+
       if (request.method === 'GET' && (path === '/quota' || path === '/providers/status')) {
         let r2Usage = { usedBytes: 0, fileCount: 0 };
         let r2Verified = false;
@@ -624,27 +716,37 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
           }
         }
 
+        const b2Diag = diagnoseB2Config(env);
+        const b2CheckedAt = new Date().toISOString();
         let b2Usage = { usedBytes: 0, fileCount: 0 };
         let b2Verified = false;
         let b2Error = null;
+        let b2ErrorCode = null;
+        let b2HttpStatus = null;
+        let b2VerificationState = !b2Diag.enabledFlag ? 'disabled' : 'not_configured';
         if (limits.b2WorkerConfigured) {
           try {
             const b2Client = createB2S3Client(env, fetchImpl);
             b2Usage = await b2Client.computeBucketUsage();
             b2Verified = true;
+            b2VerificationState = 'verified';
           } catch (err) {
             b2Error = err?.message || 'فشل التحقق من اتصال Backblaze B2';
+            b2HttpStatus = Number(err?.status) || null;
+            b2ErrorCode = err?.s3Code || (b2HttpStatus ? `HTTP_${b2HttpStatus}` : 'NETWORK_ERROR');
+            b2VerificationState = 'failed';
           }
         } else {
-          const b2Diag = diagnoseB2Config(env);
           if (!b2Diag.enabledFlag) {
             b2Error = 'متغير B2_ENABLED مضبوط على false في إعدادات Worker.';
+            b2ErrorCode = 'B2_DISABLED';
           } else if (b2Diag.missingVars.length > 0 || b2Diag.invalidVars.length > 0) {
             const issues = [
               b2Diag.missingVars.length ? `مفقود: ${b2Diag.missingVars.join(', ')}` : '',
               b2Diag.invalidVars.length ? `غير صالح: ${b2Diag.invalidVars.join(', ')}` : '',
             ].filter(Boolean);
             b2Error = `إعدادات Backblaze B2 غير مكتملة في Worker (${issues.join(' | ')}).`;
+            b2ErrorCode = 'B2_NOT_CONFIGURED';
           }
         }
 
@@ -664,8 +766,7 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
         const combinedFileCount =
           (r2Verified ? r2Usage.fileCount : 0) + (b2EnabledAndVerified ? b2Usage.fileCount : 0);
         const combinedRemainingBytes = Math.max(0, activeTotalLimitBytes - combinedUsedBytes);
-        const primaryProvider =
-          b2EnabledAndVerified || (!env?.MEDIA_BUCKET && limits.b2WorkerConfigured) ? 'b2' : 'r2';
+        const primaryProvider = b2EnabledAndVerified ? 'b2' : 'r2';
         const primaryRatio = activeTotalLimitBytes > 0 ? combinedUsedBytes / activeTotalLimitBytes : 0;
 
         return jsonResponse(
@@ -700,8 +801,11 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
               provider: 'backblaze-b2',
               workerConfigured: limits.b2WorkerConfigured,
               credentialsConfigured: limits.b2CredentialsConfigured,
+              configValid: b2Diag.valid,
               enabled: b2EnabledAndVerified,
               verified: b2Verified,
+              verificationState: b2VerificationState,
+              connectionCheckedAt: b2CheckedAt,
               usedBytes: b2Usage.usedBytes,
               allocatedLimitBytes: b2AllocatedBytes,
               activeLimitBytes: b2ActiveLimitBytes,
@@ -710,6 +814,8 @@ export function createWorkerHandler({ fetchImpl = fetch } = {}) {
               usedPercent: Number((b2UsedRatio * 100).toFixed(2)),
               nearLimit: b2UsedRatio >= QUOTA_WARNING_RATIO,
               error: b2Error,
+              errorCode: b2ErrorCode,
+              httpStatus: b2HttpStatus,
             },
           },
           200,

@@ -5,6 +5,7 @@ import { initFirebaseAdmin } from '../firebaseAdmin.js';
 import {
   grantAdminAccount,
   parseAdminCliArgs,
+  syncAdminClaimFromDoc,
   verifyAdminAccountState,
 } from '../adminCliCore.js';
 
@@ -12,10 +13,12 @@ function printUsage() {
   console.log(`
 الاستخدام (Firebase Admin SDK CLI):
   node server/scripts/manageAdminAccount.js --verify --email <admin-email>
+  node server/scripts/manageAdminAccount.js --sync   --email <admin-email>
   node server/scripts/manageAdminAccount.js --grant  --email <admin-email> --role SUPER_ADMIN
 
 الخيارات:
   --verify             فحص الحالة الحالية فقط بدون أي تعديل (Read-only)
+  --sync               مزامنة Custom Claim (abkRole) بدقة مع وثيقة /admins/{uid} الحالية (نشطة أو معطلة)
   --grant              منح Custom Claims + /admins/{uid} بأمان عبر Firebase Admin SDK
   --email <email>      البريد الإلكتروني للحساب الإداري
   --uid <uid>          معرف المستخدم UID (بديل عن البريد الإلكتروني)
@@ -52,16 +55,25 @@ async function main() {
           email: args.email,
           uid: args.uid,
         })
-      : await grantAdminAccount({
-          auth,
-          db,
-          FieldValue,
-          config,
-          email: args.email,
-          uid: args.uid,
-          role: args.role,
-          allowUnverified: args.allowUnverified,
-        });
+      : args.mode === 'sync'
+        ? await syncAdminClaimFromDoc({
+            auth,
+            db,
+            FieldValue,
+            config,
+            email: args.email,
+            uid: args.uid,
+          })
+        : await grantAdminAccount({
+            auth,
+            db,
+            FieldValue,
+            config,
+            email: args.email,
+            uid: args.uid,
+            role: args.role,
+            allowUnverified: args.allowUnverified,
+          });
 
   if (args.json) {
     console.log(JSON.stringify(report, null, 2));
@@ -77,7 +89,7 @@ async function main() {
     console.log(`تعارض Claims و/admins: ${report.checks.hasClaimDocConflict ? 'يوجد تعارض' : 'لا يوجد تعارض'}`);
     console.log(`جاهزية الإدارة الكاملة: ${report.checks.readyForFullAdmin ? 'جاهز' : 'غير مكتمل'}`);
     console.log(`جاهزية SUPER_ADMIN الكاملة: ${report.checks.isSuperAdminReady ? 'جاهز' : 'غير مكتمل'}`);
-    if (args.mode === 'grant') {
+    if (args.mode === 'grant' || args.mode === 'sync') {
       console.log('تنبيه: يجب تسجيل الخروج وإعادة تسجيل الدخول (أو تحديث ID Token) لتفعيل Custom Claims الجديدة في الجلسة.');
     }
   }

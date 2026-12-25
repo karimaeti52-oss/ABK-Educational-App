@@ -193,6 +193,8 @@ export function buildMultiProviderStorageSummary(options: {
   const effectiveB2 = b2Status ?? r2Quota?.b2 ?? null;
   // Never rely on Firestore b2Enabled alone to report B2 as enabled or verified!
   const b2WorkerConfigured = Boolean(effectiveB2?.workerConfigured ?? (effectiveB2?.verified || effectiveB2?.enabled));
+  const b2CredentialsConfigured = Boolean(effectiveB2?.credentialsConfigured ?? b2WorkerConfigured);
+  const b2ConfigValid = effectiveB2?.configValid;
   const b2Verified = Boolean(effectiveB2?.verified === true);
   const b2Enabled = Boolean(effectiveB2?.enabled === true && b2Verified);
   const b2ActiveBytes = b2Enabled ? Math.max(0, Number(effectiveB2?.activeLimitBytes ?? b2AllocatedBytes)) : 0;
@@ -215,18 +217,30 @@ export function buildMultiProviderStorageSummary(options: {
       : 0;
 
   let b2StatusState: 'verified' | 'unverified' | 'disabled_unlinked' = 'disabled_unlinked';
+  let b2VerificationState: 'verified' | 'failed' | 'not_configured' | 'disabled' | 'not_checked' =
+    effectiveB2?.verificationState ?? (b2Verified ? 'verified' : b2WorkerConfigured ? 'not_checked' : 'not_configured');
   let b2StatusMessage = 'غير مفعّل — بانتظار تجهيز حساب Backblaze B2 وربطه فعلياً في Worker';
   if (b2Enabled) {
     b2StatusState = 'verified';
-    b2StatusMessage = 'متصل ومُتحقّق فعلياً من حساب Backblaze B2';
+    b2VerificationState = 'verified';
+    b2StatusMessage = 'متصل ومُتحقّق فعلياً من حساب Backblaze B2 عبر ListObjectsV2';
   } else if (effectiveB2?.error) {
     b2StatusState = 'unverified';
-    b2StatusMessage = `تعذر التحقق الفعلي من Backblaze B2: ${effectiveB2.error}`;
+    b2VerificationState = effectiveB2.verificationState ?? 'failed';
+    const errCodeTag = effectiveB2.errorCode ? ` [${effectiveB2.errorCode}]` : '';
+    b2StatusMessage = `فشل التحقق الفعلي من Backblaze B2 عبر ListObjectsV2${errCodeTag}: ${effectiveB2.error}`;
   } else if (b2WorkerConfigured && b2Verified && !b2Enabled) {
     b2StatusState = 'disabled_unlinked';
+    b2VerificationState = 'verified';
     b2StatusMessage = 'حساب B2 متصل ومُختبَر — جاهز للتفعيل عند تفعيله من إعدادات النظام';
+  } else if (b2CredentialsConfigured && !b2Verified) {
+    b2StatusState = 'unverified';
+    b2VerificationState = 'not_checked';
+    b2StatusMessage =
+      'الإعدادات والأسرار موجودة في Worker لكن لم يُتحقق من الاتصال الفعلي عبر ListObjectsV2 بعد — المساحة غير محتسبة';
   } else if (limits.b2Enabled && !b2Verified) {
     b2StatusState = 'unverified';
+    b2VerificationState = b2VerificationState === 'not_configured' ? 'not_configured' : 'not_checked';
     b2StatusMessage = 'إعداد Firestore يطلب B2 لكن Worker غير مربوط أو لم ينجح الاختبار الفعلي بعد — المساحة غير محتسبة';
   }
 
@@ -258,6 +272,11 @@ export function buildMultiProviderStorageSummary(options: {
       label: 'Backblaze B2',
       enabled: b2Enabled,
       verified: b2Verified,
+      credentialsConfigured: b2CredentialsConfigured,
+      configValid: b2ConfigValid,
+      verificationState: b2VerificationState,
+      errorCode: effectiveB2?.errorCode ?? null,
+      connectionCheckedAt: effectiveB2?.connectionCheckedAt ?? null,
       allocatedBytes: b2AllocatedBytes,
       activeBytes: b2ActiveBytes,
       usedBytes: b2UsedBytes,
@@ -526,10 +545,26 @@ export interface WorkerHealthCheckResult {
   ok: boolean;
   service: string;
   primaryProvider?: StorageProviderId;
+  verified?: boolean;
+  connectionChecked?: boolean;
   r2Bound: boolean;
   b2Bound: boolean;
   b2Enabled: boolean;
   b2WorkerConfigured: boolean;
+  b2CredentialsConfigured?: boolean;
+  b2Verified: boolean;
+  b2VerificationState?: 'verified' | 'failed' | 'not_configured' | 'disabled' | 'not_checked';
+  b2ConfigStatus?: {
+    valid: boolean;
+    enabledFlag: boolean;
+    region?: string;
+    hasEndpoint?: boolean;
+    hasBucketName?: boolean;
+    hasKeyId?: boolean;
+    hasApplicationKey?: boolean;
+    missingVars?: string[];
+    invalidVars?: string[];
+  };
   limits?: R2StorageLimits;
 }
 
@@ -745,14 +780,38 @@ export async function verifyWorkerHealth({
     );
   }
 
+  const rawB2Config =
+    data.b2ConfigStatus && typeof data.b2ConfigStatus === 'object'
+      ? (data.b2ConfigStatus as WorkerHealthCheckResult['b2ConfigStatus'])
+      : undefined;
+  const rawState = String(data.b2VerificationState || '');
+  const b2VerificationState: WorkerHealthCheckResult['b2VerificationState'] =
+    rawState === 'verified' ||
+    rawState === 'failed' ||
+    rawState === 'not_configured' ||
+    rawState === 'disabled' ||
+    rawState === 'not_checked'
+      ? rawState
+      : data.b2Verified === true
+        ? 'verified'
+        : b2WorkerConfigured
+          ? 'not_checked'
+          : 'not_configured';
+
   return {
     ok: true,
     service: String(data.service || 'midad-r2-worker'),
     primaryProvider,
+    verified: data.verified === true,
+    connectionChecked: data.connectionChecked === true,
     r2Bound,
     b2Bound,
     b2Enabled,
     b2WorkerConfigured,
+    b2CredentialsConfigured: Boolean(data.b2CredentialsConfigured ?? b2Bound),
+    b2Verified: data.b2Verified === true,
+    b2VerificationState,
+    b2ConfigStatus: rawB2Config,
     limits: data.limits as R2StorageLimits | undefined,
   };
 }

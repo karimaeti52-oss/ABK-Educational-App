@@ -325,6 +325,24 @@ function extractFirstTag(xml, tagName) {
   return match ? decodeXmlEntities(match[1].trim()) : '';
 }
 
+export function assertListBucketResultXml(xmlText) {
+  const xml = String(xmlText || '');
+  if (/<Error[\s>]/i.test(xml)) {
+    const errCode = extractFirstTag(xml, 'Code') || 'ListObjectsError';
+    const errMsg = extractFirstTag(xml, 'Message') || 'Backblaze B2 returned an error payload.';
+    const err = new Error(`Backblaze B2 ListObjectsV2 error (${errCode}): ${errMsg}`);
+    err.status = 502;
+    err.s3Code = errCode;
+    throw err;
+  }
+  if (!/<ListBucketResult[\s>]/i.test(xml) || !/<\/ListBucketResult>/i.test(xml)) {
+    const err = new Error('Backblaze B2 ListObjectsV2 returned an unexpected non-S3 XML response.');
+    err.status = 502;
+    err.s3Code = 'InvalidXmlResponse';
+    throw err;
+  }
+}
+
 export function parseListObjectsV2Xml(xmlText) {
   const contents = [];
   const blockRegex = /<Contents>([\s\S]*?)<\/Contents>/gi;
@@ -485,6 +503,7 @@ export function createB2S3Client(env, fetchImpl = fetch) {
           throw await buildB2HttpError('ListObjectsV2', res);
         }
         const xml = await res.text();
+        assertListBucketResultXml(xml);
         const parsed = parseListObjectsV2Xml(xml);
         for (const item of parsed.contents) {
           usedBytes += item.size;
@@ -497,6 +516,30 @@ export function createB2S3Client(env, fetchImpl = fetch) {
       }
 
       return { usedBytes, fileCount };
+    },
+
+    async verifyConnection() {
+      const params = {
+        'list-type': '2',
+        'max-keys': '1',
+      };
+      const canonicalQuery = buildCanonicalQueryFromParams(params);
+      const listUrl = `${endpoint}/${encodeURIComponent(bucketName)}/?${canonicalQuery}`;
+      const res = await signedFetch('GET', listUrl);
+      if (!res.ok) {
+        throw await buildB2HttpError('ListObjectsV2', res);
+      }
+      const xml = await res.text();
+      assertListBucketResultXml(xml);
+      const parsed = parseListObjectsV2Xml(xml);
+      return {
+        ok: true,
+        bucketName,
+        region,
+        sampleObjectCount: parsed.contents.length,
+        isTruncated: parsed.isTruncated,
+        checkedAt: new Date().toISOString(),
+      };
     },
 
     async headObject(objectKey) {

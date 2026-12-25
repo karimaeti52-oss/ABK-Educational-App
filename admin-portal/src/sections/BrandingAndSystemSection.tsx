@@ -883,9 +883,8 @@ export function PlatformSettingsSection({
 
   const isSuperAdmin = staff.role === 'SUPER_ADMIN';
   const b2LiveVerified = Boolean(liveQuota?.b2?.workerConfigured && liveQuota?.b2?.verified);
-  const effectiveB2Enabled = liveQuota
-    ? b2LiveVerified && (liveQuota.b2?.enabled === true || Boolean(cfg.b2Enabled))
-    : Boolean(cfg.b2Enabled || cfg.primaryStorageProvider === 'b2');
+  // Strict truth: NEVER treat B2 as enabled/verified from stale Firestore config when live Worker verification has not succeeded.
+  const effectiveB2Enabled = Boolean(b2LiveVerified && liveQuota?.b2?.enabled === true);
   const currentLimits = resolveR2StorageLimits({ ...cfg, b2Enabled: effectiveB2Enabled });
   const providerSummary = buildMultiProviderStorageSummary({
     limits: currentLimits,
@@ -897,9 +896,18 @@ export function PlatformSettingsSection({
     const urlCheck = validateR2WorkerBaseUrlInput(rawWorkerInput);
     const nextR2 = Math.max(1, Math.round(Number(cfg.r2StorageLimitGb ?? 10)));
     const nextB2 = Math.max(0, Math.round(Number(cfg.b2StorageLimitGb ?? 10)));
-    const safeB2Enabled = liveQuota
-      ? b2LiveVerified && (liveQuota.b2?.enabled === true || cfg.b2Enabled === true)
-      : Boolean(cfg.b2Enabled === true || cfg.primaryStorageProvider === 'b2');
+    // On connection failure or missing check: NEVER activate B2, and preserve the previously saved provider instead of silently switching it.
+    const persistedB2Enabled = store.platformConfig.b2Enabled === true;
+    const persistedPrimaryProvider: 'r2' | 'b2' =
+      store.platformConfig.primaryStorageProvider === 'b2' ? 'b2' : 'r2';
+    const safeB2Enabled = b2LiveVerified
+      ? Boolean(liveQuota?.b2?.enabled === true || cfg.b2Enabled === true)
+      : persistedB2Enabled;
+    const safePrimaryProvider: 'r2' | 'b2' = b2LiveVerified
+      ? safeB2Enabled
+        ? 'b2'
+        : 'r2'
+      : persistedPrimaryProvider;
     const limits = resolveR2StorageLimits({
       ...cfg,
       r2StorageLimitGb: nextR2,
@@ -917,7 +925,7 @@ export function PlatformSettingsSection({
       r2StorageLimitGb: limits.r2StorageLimitGb,
       b2StorageLimitGb: limits.b2StorageLimitGb,
       b2Enabled: safeB2Enabled,
-      primaryStorageProvider: safeB2Enabled ? 'b2' : 'r2',
+      primaryStorageProvider: safePrimaryProvider,
       totalStorageLimitGb: limits.totalStorageLimitGb,
     };
   }
@@ -1007,6 +1015,7 @@ export function PlatformSettingsSection({
     setR2HealthMsg(null);
     setR2HealthError(false);
     try {
+      clearCachedR2QuotaStatus();
       const q = await fetchR2QuotaStatus(cfg);
       setLiveQuota(q);
       if (!q) {
@@ -1282,21 +1291,28 @@ export function PlatformSettingsSection({
                 </span>
                 <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold">
                   {providerSummary.b2.enabled
-                    ? 'متصل ومفعّل فعلياً'
+                    ? 'متصل ومتحقق فعلياً (ListObjectsV2)'
                     : b2LiveVerified
-                      ? 'جاهز للتفعيل'
+                      ? 'متصل ومختبَر — جاهز للتفعيل'
                       : liveQuota?.b2?.error
-                        ? 'فشل التحقق في Worker'
-                        : 'معطّل / بانتظار التجهيز'}
+                        ? `فشل الاتصال الفعلي${liveQuota.b2.errorCode ? ` (${liveQuota.b2.errorCode})` : ''}`
+                        : liveQuota?.b2?.credentialsConfigured
+                          ? 'إعدادات Worker موجودة — بانتظار التحقق'
+                          : 'غير مهيأ / بانتظار الفحص'}
                 </span>
               </div>
               <p className="mt-1 text-[11px] opacity-90">{providerSummary.b2.statusMessage}</p>
-              {(b2LiveVerified || cfg.b2Enabled === true) && (
+              {!b2LiveVerified && cfg.b2Enabled === true && (
+                <p className="mt-1 rounded-lg bg-white/70 px-2 py-1 text-[11px] font-bold text-amber-900">
+                  تنبيه: قيمة Firestore المخزّنة تشير إلى تفعيل B2، لكن الحالة الحقيقية تُعتمد فقط من فحص Worker الفعلي عبر ListObjectsV2.
+                </p>
+              )}
+              {b2LiveVerified && (
                 <label className="mt-2 inline-flex cursor-pointer items-center gap-2 font-bold">
                   <input
                     type="checkbox"
                     disabled={!isSuperAdmin}
-                    checked={liveQuota?.b2?.enabled === true || cfg.b2Enabled === true}
+                    checked={liveQuota?.b2?.enabled === true}
                     onChange={(e) => setCfg({ ...cfg, b2Enabled: e.target.checked })}
                   />
                   تفعيل Backblaze B2 كمزوّد التخزين الأساسي ({cfg.b2StorageLimitGb ?? 10} GB)

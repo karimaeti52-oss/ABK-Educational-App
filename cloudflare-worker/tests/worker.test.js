@@ -1873,6 +1873,139 @@ test('B2 S3 client handles paginated ListObjectsV2, Arabic filenames in metadata
   assert.equal((await missingPartB2.json()).code, 'UPLOAD_SESSION_NOT_FOUND');
 });
 
+test('Worker separates static /health config from live /b2/verify ListObjectsV2 check and classifies S3 errors safely', async () => {
+  clearJwksCacheForTests();
+  clearLimitsCacheForTests();
+  const { privateKey, publicJwk } = await generateTestKeyPair();
+  const b2Store = createMockB2S3Store();
+  let mode = 'ok';
+  let lastListUrl = '';
+
+  const baseFetch = createMockFetch({
+    publicJwk,
+    b2Store,
+    firestoreDocs: {
+      'documents/admins/owner_verify': {
+        uid: { stringValue: 'owner_verify' },
+        active: { booleanValue: true },
+        role: { stringValue: 'SUPER_ADMIN' },
+      },
+    },
+  });
+
+  const worker = createWorkerHandler({
+    fetchImpl: async (url, init = {}) => {
+      const strUrl = String(url);
+      if (strUrl.includes('backblazeb2.com') && strUrl.includes('list-type=2')) {
+        lastListUrl = strUrl;
+        if (mode === 'access_denied') {
+          return new Response(
+            '<Error><Code>AccessDenied</Code><Message>Key lacks listFiles capability</Message></Error>',
+            { status: 403 }
+          );
+        }
+        if (mode === 'bad_xml') {
+          return new Response('<html>proxy ok</html>', { status: 200 });
+        }
+      }
+      return baseFetch(url, init);
+    },
+  });
+
+  const secretKey = 'K005super_secret_verify_key';
+  const envB2 = {
+    ...BASE_ENV,
+    B2_ENABLED: 'true',
+    B2_ENDPOINT: 'https://s3.us-east-005.backblazeb2.com',
+    B2_REGION: 'us-east-005',
+    B2_BUCKET_NAME: 'midad-edu-media-2026',
+    B2_KEY_ID: '005test_key_id',
+    B2_APPLICATION_KEY: secretKey,
+  };
+
+  // 1) /health must NEVER claim verified:true or b2Verified:true without running ListObjectsV2
+  const healthRes = await worker.fetch(new Request('https://r2.midad.edu/health'), envB2);
+  const healthJson = await healthRes.json();
+  assert.equal(healthRes.status, 200);
+  assert.equal(healthJson.verified, false);
+  assert.equal(healthJson.connectionChecked, false);
+  assert.equal(healthJson.b2Verified, false);
+  assert.equal(healthJson.b2CredentialsConfigured, true);
+  assert.equal(healthJson.b2ConfigStatus.valid, true);
+  assert.equal(healthJson.b2VerificationState, 'not_checked');
+  assert.equal(healthJson.b2VerificationEndpoint, '/b2/verify');
+  assert.equal(lastListUrl, '');
+
+  const ownerToken = await signTestJwt(privateKey, makeClaims('owner_verify', 'owner@midad.test'));
+  const studentToken = await signTestJwt(privateKey, makeClaims('student_verify', 'student@midad.test'));
+
+  // 2) /b2/verify requires staff auth (rejects unauthenticated & students)
+  assert.equal((await worker.fetch(new Request('https://r2.midad.edu/b2/verify'), envB2)).status, 401);
+  assert.equal(
+    (
+      await worker.fetch(
+        new Request('https://r2.midad.edu/b2/verify', { headers: { Authorization: `Bearer ${studentToken}` } }),
+        envB2
+      )
+    ).status,
+    403
+  );
+
+  // 3) Successful live ListObjectsV2 with max-keys=1 verifies B2 cleanly
+  const okRes = await worker.fetch(
+    new Request('https://r2.midad.edu/b2/verify', { headers: { Authorization: `Bearer ${ownerToken}` } }),
+    envB2
+  );
+  const okText = await okRes.text();
+  assert.equal(okText.includes(secretKey), false);
+  const okJson = JSON.parse(okText);
+  assert.equal(okRes.status, 200);
+  assert.equal(okJson.ok, true);
+  assert.equal(okJson.b2Verified, true);
+  assert.equal(okJson.verificationState, 'verified');
+  assert.ok(lastListUrl.includes('list-type=2') && lastListUrl.includes('max-keys=1'));
+  assert.ok(okJson.checkedAt);
+
+  // 4) AccessDenied from B2 returns 503 failed with structured errorCode and never leaks secrets
+  mode = 'access_denied';
+  const deniedRes = await worker.fetch(
+    new Request('https://r2.midad.edu/b2/verify', { headers: { Authorization: `Bearer ${ownerToken}` } }),
+    envB2
+  );
+  const deniedText = await deniedRes.text();
+  assert.equal(deniedText.includes(secretKey), false);
+  const deniedJson = JSON.parse(deniedText);
+  assert.equal(deniedRes.status, 503);
+  assert.equal(deniedJson.b2Verified, false);
+  assert.equal(deniedJson.verificationState, 'failed');
+  assert.equal(deniedJson.errorCode, 'AccessDenied');
+  assert.equal(deniedJson.httpStatus, 403);
+
+  // Also check /quota does NOT report B2 as verified or primaryProvider=b2 on AccessDenied
+  const quotaFailedRes = await worker.fetch(
+    new Request('https://r2.midad.edu/quota', { headers: { Authorization: `Bearer ${ownerToken}` } }),
+    envB2
+  );
+  const quotaFailedJson = await quotaFailedRes.json();
+  assert.equal(quotaFailedJson.b2.verified, false);
+  assert.equal(quotaFailedJson.b2.enabled, false);
+  assert.equal(quotaFailedJson.b2.verificationState, 'failed');
+  assert.equal(quotaFailedJson.b2.errorCode, 'AccessDenied');
+  assert.equal(quotaFailedJson.primaryProvider, 'r2');
+
+  // 5) Non-S3 HTTP 200 HTML response must NOT pass verification
+  mode = 'bad_xml';
+  const badXmlRes = await worker.fetch(
+    new Request('https://r2.midad.edu/b2/verify', { headers: { Authorization: `Bearer ${ownerToken}` } }),
+    envB2
+  );
+  const badXmlJson = await badXmlRes.json();
+  assert.equal(badXmlRes.status, 503);
+  assert.equal(badXmlJson.b2Verified, false);
+  assert.equal(badXmlJson.errorCode, 'InvalidXmlResponse');
+});
+
+
 
 
 

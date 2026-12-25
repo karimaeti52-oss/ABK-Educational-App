@@ -98,12 +98,13 @@ export function resolvePreferredStorageProvider(
   if (quotaStatus) {
     if (quotaStatus.b2?.enabled === true && quotaStatus.b2?.verified === true) return 'b2';
     if (quotaStatus.r2Bound && quotaStatus.r2?.verified !== false) return 'r2';
-    if (quotaStatus.primaryProvider === 'b2' && quotaStatus.b2?.enabled) return 'b2';
+    return fallback;
   }
   if (healthStatus) {
-    if (healthStatus.b2Enabled && healthStatus.primaryProvider === 'b2') return 'b2';
+    if (healthStatus.b2Verified === true && healthStatus.b2Enabled && healthStatus.primaryProvider === 'b2') {
+      return 'b2';
+    }
     if (healthStatus.r2Bound) return 'r2';
-    if (healthStatus.b2Enabled) return 'b2';
   }
   return fallback;
 }
@@ -168,6 +169,59 @@ export async function fetchR2QuotaStatus(
   };
   cachedLiveQuota = { baseUrl, data: parsedQuota, fetchedAt: Date.now() };
   return parsedQuota;
+}
+
+export interface B2LiveVerifyResult {
+  ok: boolean;
+  configValid: boolean;
+  credentialsConfigured: boolean;
+  workerConfigured: boolean;
+  b2Verified: boolean;
+  verificationState: 'verified' | 'failed' | 'not_configured' | 'disabled';
+  checkedAt: string | null;
+  region?: string;
+  sampleObjectCount?: number;
+  error: string | null;
+  errorCode: string | null;
+  httpStatus: number | null;
+}
+
+export async function verifyB2ConnectionLive(
+  platformConfig?: Partial<PlatformConfig> | null
+): Promise<B2LiveVerifyResult | null> {
+  const urlStatus = resolveActiveR2WorkerUrlStatus(platformConfig);
+  if (!urlStatus.valid) {
+    if (urlStatus.reason === 'EMPTY') return null;
+    throw new R2UploadError('WORKER_INVALID_URL', urlStatus.errorMessage!, false);
+  }
+  const baseUrl = urlStatus.normalizedUrl;
+  const token = await getCurrentIdToken();
+  const res = await fetch(`${baseUrl}/b2/verify`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = (await res.json().catch(() => ({}))) as Partial<B2LiveVerifyResult>;
+  const rawState = String(body.verificationState || '');
+  const verificationState: B2LiveVerifyResult['verificationState'] =
+    rawState === 'verified' || rawState === 'failed' || rawState === 'not_configured' || rawState === 'disabled'
+      ? rawState
+      : res.ok && body.b2Verified === true
+        ? 'verified'
+        : 'failed';
+  return {
+    ok: res.ok && body.b2Verified === true,
+    configValid: Boolean(body.configValid),
+    credentialsConfigured: Boolean(body.credentialsConfigured),
+    workerConfigured: Boolean(body.workerConfigured),
+    b2Verified: Boolean(res.ok && body.b2Verified === true),
+    verificationState,
+    checkedAt: typeof body.checkedAt === 'string' ? body.checkedAt : null,
+    region: typeof body.region === 'string' ? body.region : undefined,
+    sampleObjectCount: typeof body.sampleObjectCount === 'number' ? body.sampleObjectCount : undefined,
+    error: typeof body.error === 'string' && body.error.trim() ? body.error.trim() : null,
+    errorCode: typeof body.errorCode === 'string' && body.errorCode.trim() ? body.errorCode.trim() : null,
+    httpStatus: typeof body.httpStatus === 'number' ? body.httpStatus : res.status,
+  };
 }
 
 export function inferStorageProviderFromUrl(

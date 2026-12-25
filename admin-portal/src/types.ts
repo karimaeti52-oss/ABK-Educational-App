@@ -375,8 +375,11 @@ export interface B2QuotaStatus {
   provider: 'backblaze-b2';
   workerConfigured?: boolean;
   credentialsConfigured?: boolean;
+  configValid?: boolean;
   enabled: boolean;
   verified: boolean;
+  verificationState?: 'verified' | 'failed' | 'not_configured' | 'disabled' | 'not_checked';
+  connectionCheckedAt?: string | null;
   allocatedLimitBytes: number;
   activeLimitBytes?: number;
   usedBytes: number;
@@ -385,6 +388,8 @@ export interface B2QuotaStatus {
   usedPercent?: number;
   nearLimit?: boolean;
   error?: string | null;
+  errorCode?: string | null;
+  httpStatus?: number | null;
 }
 
 export interface R2QuotaStatus {
@@ -410,6 +415,11 @@ export interface ProviderStorageSummary {
   label: string;
   enabled: boolean;
   verified: boolean;
+  credentialsConfigured?: boolean;
+  configValid?: boolean;
+  verificationState?: 'verified' | 'failed' | 'not_configured' | 'disabled' | 'not_checked';
+  errorCode?: string | null;
+  connectionCheckedAt?: string | null;
   allocatedBytes: number;
   activeBytes: number;
   usedBytes: number;

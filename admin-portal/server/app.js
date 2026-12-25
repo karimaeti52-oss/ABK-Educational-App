@@ -123,27 +123,75 @@ export function createAdminApp({ config, firebaseServices }) {
       const adminSnap = await db.collection('admins').doc(decoded.uid).get();
       const adminDoc = adminSnap.exists ? adminSnap.data() : null;
 
+      const hasGetUser = typeof auth.getUser === 'function';
+      let userRecordFetchFailed = false;
+      const existingUserRecord = hasGetUser
+        ? await auth.getUser(decoded.uid).catch(() => {
+            userRecordFetchFailed = true;
+            return null;
+          })
+        : null;
+      const canSafelySyncClaims = !userRecordFetchFailed;
+      const existingClaims =
+        existingUserRecord?.customClaims && typeof existingUserRecord.customClaims === 'object'
+          ? existingUserRecord.customClaims
+          : {};
+
       const role = resolveEffectiveRole(decoded, adminDoc, config.superAdminEmail);
       if (role === 'STUDENT') {
+        if (
+          canSafelySyncClaims &&
+          adminDoc &&
+          adminDoc.active === false &&
+          decoded.abkRole &&
+          decoded.abkRole !== 'STUDENT'
+        ) {
+          await auth
+            .setCustomUserClaims(decoded.uid, {
+              ...existingClaims,
+              abkRole: 'STUDENT',
+              abkPermissions: [],
+            })
+            .catch(() => {});
+        }
         return res.status(403).json({
           error: 'FORBIDDEN',
           message: 'هذا الحساب لا يملك صلاحية الدخول إلى لوحة التحكم الإدارية.',
         });
       }
 
-      // Ensure bootstrapped Super Admin also holds custom claim + admins doc
-      if (role === 'SUPER_ADMIN' && (!decoded.abkRole || decoded.abkRole !== 'SUPER_ADMIN')) {
+      const effectivePerms = resolveEffectivePermissions(role, decoded, adminDoc);
+      const claimRoleMatches = normalizeStaffRole(decoded.abkRole) === role;
+      const hasActiveMatchingAdminDoc = Boolean(
+        adminDoc &&
+          adminDoc.active === true &&
+          normalizeIdentifierValue(adminDoc.uid) === decoded.uid &&
+          normalizeStaffRole(adminDoc.role) === role
+      );
+
+      // Keep Custom Claim (abkRole) strictly synchronized with the authoritative active /admins/{uid} doc
+      if (canSafelySyncClaims && hasActiveMatchingAdminDoc && !claimRoleMatches) {
         await auth.setCustomUserClaims(decoded.uid, {
-          abkRole: 'SUPER_ADMIN',
-          abkPermissions: resolveEffectivePermissions('SUPER_ADMIN', decoded, adminDoc),
+          ...existingClaims,
+          abkRole: role,
+          abkPermissions: effectivePerms,
         });
+      } else if (role === 'SUPER_ADMIN' && !claimRoleMatches) {
+        // Ensure bootstrapped Super Admin also holds custom claim + admins doc
+        if (canSafelySyncClaims) {
+          await auth.setCustomUserClaims(decoded.uid, {
+            ...existingClaims,
+            abkRole: 'SUPER_ADMIN',
+            abkPermissions: effectivePerms,
+          });
+        }
         if (!adminSnap.exists) {
           await db.collection('admins').doc(decoded.uid).set({
             uid: decoded.uid,
             email: decoded.email || config.superAdminEmail,
             displayName: decoded.name || 'المدير العام',
             role: 'SUPER_ADMIN',
-            permissions: resolveEffectivePermissions('SUPER_ADMIN', decoded, adminDoc),
+            permissions: effectivePerms,
             active: true,
             grantedBy: 'SYSTEM_BOOTSTRAP',
             createdAt: FieldValue.serverTimestamp(),
@@ -445,7 +493,16 @@ export function createAdminApp({ config, firebaseServices }) {
         return res.status(guardFailure.status).json({ error: guardFailure.error, message: guardFailure.message });
       }
 
-      await auth.setCustomUserClaims(uid, { abkRole: 'STUDENT', abkPermissions: [] });
+      const existingClaims =
+        targetUser?.customClaims && typeof targetUser.customClaims === 'object' ? targetUser.customClaims : {};
+      await auth.setCustomUserClaims(uid, {
+        ...existingClaims,
+        abkRole: 'STUDENT',
+        abkPermissions: [],
+      });
+      if (typeof auth.revokeRefreshTokens === 'function') {
+        await auth.revokeRefreshTokens(uid).catch(() => {});
+      }
       await db.collection('admins').doc(uid).delete();
       const userProfileRef = db.collection('users').doc(uid);
       if ((await userProfileRef.get()).exists) {

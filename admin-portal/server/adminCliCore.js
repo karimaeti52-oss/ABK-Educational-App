@@ -22,6 +22,8 @@ export function parseAdminCliArgs(argv) {
       result.mode = 'verify';
     } else if (arg === '--grant') {
       result.mode = 'grant';
+    } else if (arg === '--sync') {
+      result.mode = 'sync';
     } else if (arg === '--help' || arg === '-h') {
       result.help = true;
     } else if (arg === '--allow-unverified') {
@@ -105,7 +107,8 @@ export async function verifyAdminAccountState({ auth, db, config, email = '', ui
   const normalizedRawClaimForConflict = claimRole || normalizeIdentifierValue(rawClaimRole) || null;
   const normalizedRawDocForConflict = validDocRole || normalizeIdentifierValue(rawDocRole) || null;
   const hasClaimDocConflict =
-    (Boolean(normalizedRawClaimForConflict) &&
+    (!isAdminDocDisabled &&
+      Boolean(normalizedRawClaimForConflict) &&
       Boolean(normalizedRawDocForConflict) &&
       normalizedRawClaimForConflict !== normalizedRawDocForConflict) ||
     (isAdminDocDisabled && Boolean(claimRole)) ||
@@ -250,3 +253,95 @@ export async function grantAdminAccount({
 
   return verifyAdminAccountState({ auth, db, config, uid: userRecord.uid });
 }
+
+export async function syncAdminClaimFromDoc({
+  auth,
+  db,
+  FieldValue,
+  config,
+  email = '',
+  uid = '',
+}) {
+  const userRecord = await resolveTargetAuthUser(auth, { email, uid });
+  const targetUid = userRecord.uid;
+  const adminRef = db.collection('admins').doc(targetUid);
+  const adminSnap = await adminRef.get();
+
+  if (!adminSnap.exists) {
+    throw new Error(
+      `لا توجد وثيقة /admins/${targetUid} في قاعدة البيانات؛ ترفض المزامنة منح أي صلاحية بدون وثيقة نشطة.`
+    );
+  }
+
+  const adminDoc = adminSnap.data() || {};
+  const existingClaims =
+    userRecord.customClaims && typeof userRecord.customClaims === 'object'
+      ? userRecord.customClaims
+      : {};
+  const rawClaimRole = typeof existingClaims.abkRole === 'string' ? existingClaims.abkRole : null;
+  const currentClaimRole = normalizeStaffRole(rawClaimRole);
+
+  if (adminDoc.active === false) {
+    if (rawClaimRole !== 'STUDENT' || (Array.isArray(existingClaims.abkPermissions) && existingClaims.abkPermissions.length > 0)) {
+      await auth.setCustomUserClaims(targetUid, {
+        ...existingClaims,
+        abkRole: 'STUDENT',
+        abkPermissions: [],
+      });
+      await db.collection('auditLogs').add({
+        actorUid: targetUid,
+        actorEmail: userRecord.email || email,
+        actorRole: 'STUDENT',
+        action: 'SYNC_CLEAR_DISABLED_ADMIN_CLAIM',
+        entityType: 'AdminEntry',
+        entityId: targetUid,
+        summary: 'مسح abkRole Claim لمطابقة تعطيل وثيقة /admins/{uid}',
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return verifyAdminAccountState({ auth, db, config, uid: targetUid });
+  }
+
+  if (userRecord.disabled) {
+    throw new Error('حساب Firebase Auth معطل حالياً (disabled=true).');
+  }
+  if (typeof adminDoc.active !== 'boolean' || adminDoc.active !== true) {
+    throw new Error(`حقل active في وثيقة /admins/${targetUid} ليس true (boolean).`);
+  }
+  if (normalizeIdentifierValue(adminDoc.uid) !== targetUid) {
+    throw new Error(`حقل uid في وثيقة /admins/${targetUid} مفقود أو لا يطابق UID الحقيقي للحساب.`);
+  }
+  const docRole = normalizeStaffRole(adminDoc.role);
+  if (!docRole) {
+    throw new Error(`حقل role في وثيقة /admins/${targetUid} غير صالح.`);
+  }
+
+  const permissions = resolveEffectivePermissions(docRole, null, adminDoc);
+  const currentPerms = Array.isArray(existingClaims.abkPermissions)
+    ? existingClaims.abkPermissions
+    : [];
+  const permsMatch =
+    currentPerms.length === permissions.length &&
+    permissions.every((p) => currentPerms.includes(p));
+
+  if (currentClaimRole !== docRole || !permsMatch || rawClaimRole !== docRole) {
+    await auth.setCustomUserClaims(targetUid, {
+      ...existingClaims,
+      abkRole: docRole,
+      abkPermissions: permissions,
+    });
+    await db.collection('auditLogs').add({
+      actorUid: targetUid,
+      actorEmail: userRecord.email || email,
+      actorRole: docRole,
+      action: 'SYNC_ADMIN_CLAIM_FROM_DOC',
+      entityType: 'AdminEntry',
+      entityId: targetUid,
+      summary: `مزامنة abkRole Claim إلى ${docRole} لمطابقة وثيقة /admins/{uid} النشطة`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  }
+
+  return verifyAdminAccountState({ auth, db, config, uid: targetUid });
+}
+

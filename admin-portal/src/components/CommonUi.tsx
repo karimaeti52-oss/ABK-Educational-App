@@ -132,10 +132,7 @@ export function AssetUrlOrUploadInput({
   onUploadedMeta?: (meta: R2UploadResult) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }) {
-  const initialDefaultProvider: StorageProviderId =
-    platformConfig?.primaryStorageProvider === 'b2' || platformConfig?.b2Enabled === true
-      ? 'b2'
-      : defaultProvider;
+  const initialDefaultProvider: StorageProviderId = defaultProvider;
   const [phase, setPhase] = useState<UploadPhase>('idle');
   const [selectedProvider, setSelectedProvider] = useState<StorageProviderId>(initialDefaultProvider);
   const [liveHealth, setLiveHealth] = useState<WorkerHealthCheckResult | null>(() =>
@@ -198,13 +195,13 @@ export function AssetUrlOrUploadInput({
   const b2Ready = effectiveQuota
     ? Boolean(effectiveQuota.b2?.enabled === true && effectiveQuota.b2?.verified === true)
     : liveHealth
-      ? Boolean(liveHealth.b2Enabled)
-      : Boolean(platformConfig?.b2Enabled === true || platformConfig?.primaryStorageProvider === 'b2');
+      ? Boolean(liveHealth.b2Verified === true && liveHealth.b2Enabled)
+      : false;
   const r2Ready = effectiveQuota
-    ? Boolean(effectiveQuota.r2Bound === true)
+    ? Boolean(effectiveQuota.r2Bound === true && effectiveQuota.r2?.verified !== false)
     : liveHealth
       ? Boolean(liveHealth.r2Bound)
-      : platformConfig?.primaryStorageProvider !== 'b2';
+      : false;
   const effectiveProvider: StorageProviderId =
     selectedProvider === 'b2'
       ? b2Ready || !r2Ready
@@ -214,9 +211,8 @@ export function AssetUrlOrUploadInput({
         ? 'r2'
         : 'b2';
   const b2IsPrimary =
-    effectiveQuota?.primaryProvider === 'b2' ||
-    liveHealth?.primaryProvider === 'b2' ||
-    platformConfig?.primaryStorageProvider === 'b2' ||
+    Boolean(effectiveQuota?.b2?.enabled === true && effectiveQuota?.b2?.verified === true) ||
+    Boolean(liveHealth?.b2Verified === true && liveHealth?.primaryProvider === 'b2') ||
     (b2Ready && !r2Ready);
   const providerDisplayName = effectiveProvider === 'b2' ? 'Backblaze B2' : 'Cloudflare R2';
   const resolvedAccessLevel: MediaAccessLevel =
